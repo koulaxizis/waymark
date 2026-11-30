@@ -30,6 +30,10 @@ Out of scope: relays and copies other people run themselves, and flaws in third-
 
 Only the latest stable release gets security fixes. Waymark has no stable release yet; until then, fixes go into the next one.
 
+## If personal data leaks
+
+If a flaw or a leaked key (for example the relay's `ACCESS_KEY`) exposes personal data that Waymark handles, the maintainer follows the breach plan shared by all of Christos Koulaxizis's projects (BREACH-2): contain it at once (a new `ACCESS_KEY` closes the relay to everyone), record it, assess the risk to people, notify the Hellenic Data Protection Authority within 72 hours when there is a risk (GDPR Art. 33), and tell the people affected when the risk is high (Art. 34). Every breach is recorded, notified or not.
+
 ## What reports may contain
 
 Reports are used only to fix the flaw and are deleted one year after the issue is closed. Please do not send other people's personal data or presentations; describe them instead.
