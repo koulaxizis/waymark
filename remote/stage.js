@@ -1,0 +1,166 @@
+// The presenter's helpers on the Controller (Waymark 0.1.2, Proposal 15 Β1-Β2),
+// shared by the desktop app and the browser Controller (remote/):
+//
+//   - a talk timer that counts down, turns amber in the last minutes and red
+//     when the time is over, and vibrates the phone at 5 min, 1 min and 0;
+//   - the slide now and the next one as small pictures, with the speaker
+//     notes of this slide, when the Agent's application can give them
+//     (PowerPoint: pictures and notes; the built-in PDF viewer: pictures).
+//
+// The timer runs on this Controller only: nothing about it goes to the Agent.
+import { T } from "./i18n.js";
+
+const $ = (id) => document.getElementById(id);
+const store = {
+  get(k) { try { return localStorage.getItem("wm." + k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem("wm." + k, v); } catch {} },
+};
+const buzz = (p) => { try { navigator.vibrate && navigator.vibrate(p); } catch {} };
+
+// ---- Talk timer ----
+
+let minutes = 20, endAt = 0, left = 0, running = false, tick = null, warned = 0;
+
+function fmt(ms) {
+  const over = ms < 0;
+  const s = Math.floor(Math.abs(ms) / 1000) + (over ? 0 : (Math.abs(ms) % 1000 ? 1 : 0));
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60;
+  const t = (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(r).padStart(2, "0");
+  return (over ? "+" : "") + t;
+}
+
+function remaining() { return running ? endAt - Date.now() : left; }
+
+function drawTimer() {
+  const ms = remaining();
+  const el = $("tClock");
+  el.textContent = fmt(ms);
+  const warn = ms > 0 && ms <= 5 * 60000;
+  const over = ms <= 0;
+  el.classList.toggle("warn", warn);
+  el.classList.toggle("over", over);
+  // The colour never says it alone: a word goes with it.
+  $("tNote").textContent = over ? T("tOver") : warn ? T("tSoon") : "";
+  $("tStart").textContent = T(running ? "tPause" : left === minutes * 60000 ? "tStart" : "tResume");
+  // Warn once at each mark, on the way down only.
+  for (const [mark, pattern] of [[5 * 60000, [200]], [60000, [200, 100, 200]], [0, [500, 200, 500, 200, 500]]]) {
+    if (running && ms <= mark && warned > mark) {
+      warned = mark;
+      buzz(pattern);
+      $("tClock").animate?.([{ opacity: 0.2 }, { opacity: 1 }], { duration: 300, iterations: 3 });
+    }
+  }
+}
+
+function setMinutes(n) {
+  minutes = Math.max(1, Math.min(600, n | 0 || 20));
+  store.set("talkMin", String(minutes));
+  if (!running) { left = minutes * 60000; warned = left; }
+  drawTimer();
+}
+
+function startPause() {
+  if (running) {
+    left = endAt - Date.now();
+    running = false;
+    clearInterval(tick);
+  } else {
+    endAt = Date.now() + left;
+    running = true;
+    tick = setInterval(drawTimer, 250);
+  }
+  drawTimer();
+}
+
+function reset() {
+  running = false;
+  clearInterval(tick);
+  left = minutes * 60000;
+  warned = left;
+  drawTimer();
+}
+
+export function initTimer() {
+  minutes = parseInt(store.get("talkMin"), 10) || 20;
+  $("tMin").value = minutes;
+  left = minutes * 60000;
+  warned = left;
+  $("tMin").addEventListener("change", () => setMinutes(parseInt($("tMin").value, 10)));
+  $("tStart").onclick = startPause;
+  $("tReset").onclick = reset;
+  drawTimer();
+}
+
+// The language changed: redraw the words.
+export function redrawTimer() { drawTimer(); }
+
+// ---- Slide previews ----
+
+let fetchFn = null;   // (slide) => Promise<{image, mime, notes} | {code}>
+let fileKey = "";     // the open file, so a new file starts a new cache
+let cache = new Map(); // slide -> preview, or a Promise while it is asked
+let unsupported = false;
+let want = { now: 0, next: 0 };
+
+export function initPreview(fetch) {
+  fetchFn = fetch;
+}
+
+function get(n) {
+  if (!n) return Promise.resolve(null);
+  if (cache.has(n)) return Promise.resolve(cache.get(n));
+  const key = fileKey;
+  const p = fetchFn(n).then((r) => {
+    if (key !== fileKey) return null;
+    if (!r || r.code) {
+      cache.delete(n);
+      if (r && r.code === "UNSUPPORTED") unsupported = true;
+      return null;
+    }
+    cache.set(n, r);
+    return r;
+  });
+  cache.set(n, p);
+  return p;
+}
+
+function img(el, p) {
+  if (p && p.image) {
+    el.src = `data:${p.mime || "image/jpeg"};base64,${p.image}`;
+    el.hidden = false;
+  } else {
+    el.removeAttribute("src");
+    el.hidden = true;
+  }
+}
+
+// updatePreview follows the Agent's state; visible is false for a role
+// that does not drive slides.
+export async function updatePreview(s, visible) {
+  const box = $("pvBox");
+  const key = s && s.file ? s.file + "|" + (s.fileSha || "") : "";
+  if (key !== fileKey) {
+    fileKey = key;
+    cache = new Map();
+    unsupported = false;
+  }
+  if (!visible || !key || unsupported || !fetchFn) { box.hidden = true; return; }
+  const now = s.slide || 1;
+  const next = s.slides ? (now < s.slides ? now + 1 : 0) : now + 1;
+  if (want.now === now && want.next === next && !box.hidden) return;
+  want = { now, next };
+  const [a, b] = await Promise.all([get(now), get(next)]);
+  if (want.now !== now || want.next !== next || key !== fileKey) return; // moved on meanwhile
+  if (unsupported || (!a && !b)) { box.hidden = true; return; }
+  box.hidden = false;
+  $("pvNowNo").textContent = String(now);
+  img($("pvNow"), a);
+  $("pvNextNo").textContent = next ? String(next) : "";
+  img($("pvNext"), b);
+  $("pvEnd").hidden = !!next;
+  const notes = (a && a.notes) || "";
+  $("pvNotes").textContent = notes || T("noNotes");
+  $("pvNotes").classList.toggle("muted", !notes);
+  // Draw the one after next ahead of time, so Next shows it at once.
+  if (next && (!s.slides || next < s.slides)) get(next + 1);
+}

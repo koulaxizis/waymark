@@ -61,6 +61,8 @@ type Agent struct {
 	wake    chan struct{}
 
 	lastAddrs string // this laptop's addresses at the last tick (ticker only)
+
+	drawing chan struct{} // slide previews being drawn, at most cap at once
 }
 
 func addrList() string {
@@ -101,7 +103,8 @@ type peer struct {
 // New builds an Agent on a folder and a presentation manager.
 func New(name, version string, store *files.Store, pm *pres.Manager, ui UI) *Agent {
 	a := &Agent{Name: name, Version: version, store: store, pres: pm, ui: ui,
-		peers: map[string]*peer{}, lostAt: map[string]time.Time{}, wake: make(chan struct{}, 1)}
+		peers: map[string]*peer{}, lostAt: map[string]time.Time{}, wake: make(chan struct{}, 1),
+		drawing: make(chan struct{}, 4)}
 	go a.ticker()
 	return a
 }
@@ -524,6 +527,25 @@ func (a *Agent) handle(p *peer, c Link, m proto.Msg) *proto.Msg {
 		a.mu.Unlock()
 		a.changed()
 		return ok(m, nil)
+	case proto.CmdSlidePreview:
+		var args proto.SlideArgs
+		json.Unmarshal(m.Args, &args)
+		// Drawing a slide can take a moment: it must not hold up Next.
+		select {
+		case a.drawing <- struct{}{}:
+		default:
+			return fail(m, proto.ErrBusy, "too many previews at once")
+		}
+		go func() {
+			defer func() { <-a.drawing }()
+			pv, err := a.pres.Preview(args.Slide)
+			if err != nil {
+				c.Send(failErr(m, err))
+				return
+			}
+			c.Send(ok(m, pv))
+		}()
+		return nil
 	case proto.CmdFileList:
 		l, err := a.store.List()
 		if err != nil {

@@ -9,7 +9,9 @@ package e2e
 import (
 	"bytes"
 	"crypto/rand"
+	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -69,6 +71,14 @@ func (f *fakeDriver) Status() pres.Status {
 	return pres.Status{Slide: f.slide, Slides: 5, State: f.state}
 }
 
+// onePixel is a 1x1 PNG: the e2e checks the page shows what it gets.
+var onePixel, _ = base64.StdEncoding.DecodeString("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=")
+
+// Preview gives each slide the same picture and numbered notes.
+func (f *fakeDriver) Preview(n int) (proto.Preview, error) {
+	return proto.Preview{Image: onePixel, Mime: "image/png", Notes: fmt.Sprintf("Notes for slide %d", n)}, nil
+}
+
 type ui struct {
 	t   *testing.T
 	mu  sync.Mutex
@@ -96,8 +106,8 @@ func (x resumer) Wait(stop <-chan struct{}) (agent.Link, error) {
 	}
 	return l, nil
 }
-func (x resumer) TryCode(c string) bool { return x.r.TryCode(c) }
-func (x resumer) Port() int             { return x.r.Port() }
+func (x resumer) TryCode(c string) bool    { return x.r.TryCode(c) }
+func (x resumer) Port() int                { return x.r.Port() }
 func (x resumer) SetRelay(url, key string) { x.r.SetRelay(url, key) }
 
 func TestBrowserController(t *testing.T) {
@@ -181,6 +191,7 @@ func TestBrowserController(t *testing.T) {
 	}
 	var res struct {
 		SAS, Slide, Resumed, Relayed, DownloadSHA string
+		Notes, RelayNotes, Timer                  string
 	}
 	lines := strings.Split(strings.TrimSpace(stdout.String()), "\n")
 	if err := json.Unmarshal([]byte(lines[len(lines)-1]), &res); err != nil {
@@ -194,6 +205,15 @@ func TestBrowserController(t *testing.T) {
 	}
 	if res.Resumed != "3 / 5" {
 		t.Errorf("slide after a reload and Next: %q (the page did not come back)", res.Resumed)
+	}
+	if res.Notes != "Notes for slide 2" {
+		t.Errorf("speaker notes: %q", res.Notes)
+	}
+	if res.RelayNotes != "Notes for slide 4" {
+		t.Errorf("speaker notes over the relay: %q", res.RelayNotes)
+	}
+	if res.Timer == "" || res.Timer == "20:00" {
+		t.Errorf("talk timer did not run: %q", res.Timer)
 	}
 	if res.Relayed != "4 / 5" {
 		t.Errorf("slide over the relay: %q (the page did not come back over it)", res.Relayed)

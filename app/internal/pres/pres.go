@@ -57,6 +57,12 @@ type Driver interface {
 	Status() Status
 }
 
+// Previewer is a Driver that can show a slide to the Controller: a small
+// picture and the speaker notes. Drivers that only send keystrokes cannot.
+type Previewer interface {
+	Preview(n int) (proto.Preview, error)
+}
+
 // Opener opens a file with one application, or says it cannot.
 type Opener struct {
 	Name string
@@ -82,7 +88,13 @@ type Manager struct {
 	openers []Opener
 	cur     Driver
 	file    string
+	// cache keeps the previews of the open file, so two Controllers or a
+	// phone that comes back do not make the application draw a slide twice.
+	cache map[int]proto.Preview
 }
+
+// maxCache is how many slide previews are kept for the open file.
+const maxCache = 200
 
 // NewManager uses the openers in order for "auto".
 func NewManager(openers ...Opener) *Manager { return &Manager{openers: openers} }
@@ -128,6 +140,7 @@ func (m *Manager) Open(path, app string) error {
 		m.cur.Close()
 		m.cur, m.file = nil, ""
 	}
+	m.cache = nil
 	var last error = Errf(proto.ErrAppNotFound, "no application on this laptop opens "+ext)
 	for _, o := range m.openers {
 		if !o.handles(ext) || (app != "" && app != "auto" && app != o.Name) {
@@ -176,8 +189,47 @@ func (m *Manager) Close() error {
 		return nil
 	}
 	err := m.cur.Close()
-	m.cur, m.file = nil, ""
+	m.cur, m.file, m.cache = nil, "", nil
 	return err
+}
+
+// Preview returns slide n of the open presentation, from the cache when the
+// application drew it before.
+func (m *Manager) Preview(n int) (proto.Preview, error) {
+	if n < 1 {
+		return proto.Preview{}, Errf(proto.ErrBadRequest, "slide numbers start at 1")
+	}
+	m.mu.Lock()
+	d, file := m.cur, m.file
+	p, hit := m.cache[n]
+	m.mu.Unlock()
+	if d == nil {
+		return proto.Preview{}, Errf(proto.ErrBadRequest, "no presentation is open")
+	}
+	if hit {
+		return p, nil
+	}
+	pv, ok := d.(Previewer)
+	if !ok {
+		return proto.Preview{}, errUnsupported
+	}
+	if st := d.Status(); st.Slides > 0 && n > st.Slides {
+		return proto.Preview{}, Errf(proto.ErrBadRequest, "the presentation has fewer slides")
+	}
+	p, err := pv.Preview(n)
+	if err != nil {
+		return proto.Preview{}, err
+	}
+	p.Slide = n
+	m.mu.Lock()
+	if m.cur == d && m.file == file { // still the same file
+		if m.cache == nil || len(m.cache) >= maxCache {
+			m.cache = map[int]proto.Preview{}
+		}
+		m.cache[n] = p
+	}
+	m.mu.Unlock()
+	return p, nil
 }
 
 // Current returns the open file, the driver name and its status.
