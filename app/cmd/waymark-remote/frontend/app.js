@@ -149,6 +149,7 @@ function initAgent() {
     code.value = raw.match(/.{1,4}/g)?.join("-") ?? "";
   });
   code.addEventListener("keydown", (e) => { if (e.key === "Enter") connect(); });
+  $("btnPairMore").onclick = () => { pairOpen = true; $("pairCard").hidden = false; $("pairMore").hidden = true; $("codeInput").focus(); };
   $("btnConnect").onclick = connect;
   $("btnDisconnectAll").onclick = () => go().AgentDisconnectAll();
   $("btnOpenFolder").onclick = () => go().AgentOpenFolder();
@@ -306,6 +307,7 @@ function showPrompt(p) {
   if (!$("promptDlg").open) $("promptDlg").showModal();
 }
 
+let pairOpen = false;
 function renderAgentState() {
   const s = aState;
   if (!s) return;
@@ -318,15 +320,18 @@ function renderAgentState() {
   $("peerList").innerHTML = peers.length || waiting.length
     ? peers.map((p) => `<div class="row" style="justify-content:space-between">
         <span><b>${esc(p.name)}</b> · ${esc(T("role_" + p.role))}${p.path ? ` · ${esc(pathLabel(p.path))}` : ""}${hasKey(p)}</span>
-        <button class="btn ghost small" data-drop="${esc(p.id)}">${esc(T("disconnect"))}</button></div>`).join("") +
+        <button class="btn small" data-drop="${esc(p.id)}">${esc(T("disconnect"))}</button></div>`).join("") +
       waiting.map((p) => `<div class="row" style="justify-content:space-between">
         <span><b>${esc(p.name)}</b> · <span class="status wait">${esc(T("w_back"))}</span>${hasKey(p)}</span>
-        <button class="btn ghost small" data-drop="${esc(p.id)}">${esc(T("disconnect"))}</button></div>`).join("")
+        <button class="btn small" data-drop="${esc(p.id)}">${esc(T("disconnect"))}</button></div>`).join("")
     : `<span class="muted">${esc(T("nobody"))}</span>`;
   $("peerList").querySelectorAll("[data-drop]").forEach((b) => (b.onclick = () => go().AgentDisconnect(b.dataset.drop)));
   // A phone that cannot get back through this laptop's firewall shows a
   // code: it goes in this box.
   $("resumeBox").hidden = !waiting.some((p) => p.browser);
+  // Once someone is connected, typing a code is rare: the card folds into
+  // one button (Proposal 15, Δ3).
+  if (!pairOpen) { $("pairCard").hidden = peers.length > 0; $("pairMore").hidden = peers.length === 0; }
   $("folderPath").textContent = s.folder;
   $("aFile").textContent = s.file || T("noFile");
   $("aApp").textContent = s.app ? T("app_" + s.app) : "";
@@ -429,6 +434,7 @@ function initController() {
     const n = parseInt($("gotoNum").value, 10);
     if (n > 0) handle(await go().CtrlCall(selected, "pres.goto", { slide: n }));
   };
+  $("gotoNum").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("bGoto").click(); } });
   // Clicker keys: arrows, PageUp/PageDown, B, Esc, F5.
   document.addEventListener("keydown", (e) => {
     if (!selected || $("paneFiles").hidden === false || e.target.matches("input,select,textarea") || document.querySelector("dialog[open]")) return;
@@ -497,7 +503,7 @@ function renderAgents() {
     const st = !a.online ? `<span class="status wait">${esc(T("w_back"))}</span>` : statusBadge(s?.status);
     return `<button class="agent ${a.id === selected ? "sel" : ""}" data-id="${esc(a.id)}">
       <span class="name">${esc(a.name)}</span>
-      <span class="small muted">${esc(T("role_" + a.role))}${a.online ? ` · ${a.latencyMs} ms${a.path ? ` · ${esc(pathLabel(a.path))}` : ""}` : ""}</span>
+      <span class="small muted">${esc(T("role_" + a.role))}${a.online ? ` · ${a.latencyMs < 1 ? "<1" : a.latencyMs} ms${a.path ? ` · ${esc(pathLabel(a.path))}` : ""}` : ""}</span>
       <span class="small">${st} ${s && s.file ? `· ${esc(s.file.split("/").pop())} · <span class="num">${slideText(s)}</span>` : ""}</span>
     </button>`;
   }).join("");

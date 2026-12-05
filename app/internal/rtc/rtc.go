@@ -444,6 +444,9 @@ func (l *Link) shut() { l.once.Do(func() { close(l.closed) }) }
 // browser must then come back through Resume.
 func (l *Link) Done() <-chan struct{} { return l.closed }
 
+// Kind is "" for a direct link: the Agent screen names the network.
+func (l *Link) Kind() string { return "" }
+
 // Send writes one JSON message.
 func (l *Link) Send(v any) error {
 	b, err := json.Marshal(v)

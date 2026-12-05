@@ -90,6 +90,9 @@ func (x resumer) Wait(stop <-chan struct{}) (agent.Link, error) {
 func (x resumer) TryCode(c string) bool { return x.r.TryCode(c) }
 func (x resumer) Port() int             { return x.r.Port() }
 
+// SetRelay passes on the relay the page sent (0.1.2).
+func (x resumer) SetRelay(url, key string) { x.r.SetRelay(url, key) }
+
 // AgentCloseInvite hides the QR and frees its port.
 func (a *App) AgentCloseInvite() {
 	a.mu.Lock()

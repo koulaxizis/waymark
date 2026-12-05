@@ -114,6 +114,14 @@
         <label><input type="radio" name="role" value="supervisor"><span data-i18n="role_supervisor"></span></label>
       </div>
       <p class="small muted" data-i18n="w_cameraWhy"></p>
+      <details class="fold" id="relayFold">
+        <summary><span class="small" data-i18n="relayTitle"></span></summary>
+        <p class="small muted" data-i18n="w_relayLead"></p>
+        <label class="field"><span data-i18n="relayUrl"></span>
+          <input id="relayUrlIn" type="url" placeholder="https://waymark-relay.example.workers.dev" autocomplete="off" spellcheck="false"></label>
+        <label class="field"><span data-i18n="relayKey"></span>
+          <input id="relayKeyIn" type="password" autocomplete="off" spellcheck="false"></label>
+      </details>
       <div class="row end"><button id="btnSetup" class="btn primary" type="button" data-i18n="w_continue"></button></div>
       <div id="setupMsg" class="msg err" hidden></div>
     </div>
@@ -183,11 +191,11 @@
           <button class="btn" id="bStart" type="button" data-i18n="startShow"></button>
           <button class="btn" id="bBlack" type="button" data-i18n="black"></button>
           <div class="row wide">
-            <input id="gotoNum" type="number" min="1" inputmode="numeric" style="max-width:110px" aria-label="Slide">
+            <input id="gotoNum" type="number" min="1" inputmode="numeric" enterkeyhint="go" style="max-width:110px" data-i18n-placeholder="slideNo">
             <button class="btn" id="bGoto" type="button" data-i18n="goto"></button>
             <span style="flex:1"></span>
             <button class="btn" id="bEnd" type="button" data-i18n="endShow"></button>
-            <button class="btn ghost" id="bClose" type="button" data-i18n="closeFile"></button>
+            <button class="btn" id="bClose" type="button" data-i18n="closeFile"></button>
           </div>
         </div>
         <div id="cmdMsg" class="msg err" hidden></div>
@@ -197,7 +205,7 @@
           <label class="btn primary"><span data-i18n="upload"></span><input id="fUpload" type="file" multiple hidden></label>
           <label class="btn" id="fUploadDirBtn"><span data-i18n="uploadDir"></span><input id="fUploadDir" type="file" webkitdirectory multiple hidden></label>
           <button id="fMkdir" class="btn" type="button" data-i18n="mkdir"></button>
-          <button id="fRefresh" class="btn ghost" type="button" data-i18n="refresh"></button>
+          <button id="fRefresh" class="btn" type="button" data-i18n="refresh"></button>
         </div>
         <div id="dropZone" class="drop" data-i18n="dropHere"></div>
         <div class="small muted" id="curDir"></div>

@@ -164,3 +164,22 @@ dialog::backdrop { background: rgb(0 0 0 / .6); }
 @media (prefers-reduced-motion: no-preference) {
   .btn { transition: background-color .12s, border-color .12s; }
 }
+
+/* Proposal 15: folding cards, a ⋯ menu for rarer file actions, finger-size
+   targets on touch screens. */
+details.fold > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 8px; }
+details.fold > summary::-webkit-details-marker { display: none; }
+details.fold > summary::before { content: "▸"; color: var(--text-secondary, inherit); }
+details.fold[open] > summary::before { content: "▾"; }
+details.fold > summary h2 { margin: 0; }
+details.fold[open] > summary { margin-bottom: 10px; }
+details.more { position: relative; display: inline-block; }
+details.more > summary { list-style: none; }
+details.more > summary::-webkit-details-marker { display: none; }
+details.more .menu { position: absolute; right: 0; top: 100%; z-index: 5; display: flex; flex-direction: column; min-width: 170px;
+  background: var(--surface-raised); border: 1px solid var(--border-strong); border-radius: 10px; padding: 4px; box-shadow: 0 8px 24px rgb(0 0 0 / .35); }
+details.more .menu .btn { justify-content: flex-start; text-align: left; }
+@media (pointer: coarse) {
+  .act .btn, details.more > summary.btn { min-width: 44px; min-height: 44px; }
+  details.more .menu .btn { min-height: 44px; }
+}

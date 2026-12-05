@@ -106,6 +106,9 @@ function takeQR(text) {
   // Keep the one-time token out of the address bar and of shared links.
   history.replaceState(null, "", location.pathname);
   $("nameInput").value = store.get("name", defaultName());
+  const rl = relayCfg();
+  $("relayUrlIn").value = rl?.url || "";
+  $("relayKeyIn").value = rl?.key || "";
   const r = store.get("role", "operator");
   document.querySelectorAll('input[name=role]').forEach((x) => (x.checked = x.value === r));
   show("sSetup");
@@ -178,6 +181,7 @@ async function prepare() {
   myRole = document.querySelector("input[name=role]:checked")?.value || "operator";
   store.set("name", myName);
   store.set("role", myRole);
+  setRelay($("relayUrlIn").value, $("relayKeyIn").value);
   if (!window.RTCPeerConnection) { msg("setupMsg", T("w_noWebRTC")); return; }
   $("btnSetup").disabled = true;
   show("sCode");
@@ -245,9 +249,10 @@ function lost() {
 }
 
 function closePC() {
-  const p = pc;
+  const p = pc, d = dc;
   pc = dc = null;
   try { p && p.close(); } catch {}
+  try { d?.relay && d.close(); } catch {}
 }
 
 async function makeOffer() {
@@ -419,6 +424,7 @@ function enterLive() {
 function linkUp() {
   linking = false;
   lastSeen = Date.now();
+  tellRelay();
   $("backBox").hidden = true;
   call("state.get").then((r) => { if (r.t === "ok") { agent.state = r.data; renderLive(); } });
   if (!$("paneFiles").hidden) loadFiles();
@@ -430,6 +436,7 @@ function linkUp() {
 // the "over Wi-Fi" note at the top.
 async function findPath() {
   const p = pc;
+  if (dc?.relay) { path = "relay"; renderTop(); return; }
   if (!p) return;
   try {
     const st = await p.getStats();
@@ -480,6 +487,7 @@ async function relink() {
   $("backBox").hidden = false;
   $("backCodeBox").hidden = true;
   renderTop();
+  relayLoop();
   for (let tries = 1; phase === "live" && linking; tries++) {
     if (!R || Date.now() > R.until) { forgetR(); ended("w_ended"); return; }
     let ok = false;
@@ -540,6 +548,179 @@ async function attempt(tries) {
   return true;
 }
 
+// ---------- 5c. over the relay (0.1.2) ----------
+// When the phone and the Agent share no network, the page joins the Agent's
+// room on the relay the person set (the Agent waits there while the page is
+// away) and the two run a channel of their own over it: AES-256-GCM with
+// keys from the resume key and fresh nonces from both sides. The relay sees
+// only ciphertext. Package rtc (relaylink.go) is the Agent end.
+const RELAY = "relay";
+function relayCfg() {
+  try { const c = JSON.parse(store.get(RELAY, "null")); return c && c.url ? c : null; } catch { return null; }
+}
+function setRelay(url, key) {
+  url = String(url || "").trim();
+  if (!url) { try { localStorage.removeItem("wm." + RELAY); } catch {} return; }
+  if (!/^[a-z]+:\/\//i.test(url)) url = "wss://" + url;
+  url = url.replace(/^https:/i, "wss:").replace(/^http:/i, "ws:").replace(/\/+$/, "");
+  store.set(RELAY, JSON.stringify({ url, key: String(key || "") }));
+}
+function tellRelay() {
+  const c = relayCfg();
+  if (!c || !dc || dc.readyState !== "open") return;
+  try { send({ v: VERSION, t: "addrs", data: { relay: { url: c.url, key: c.key } } }); } catch {}
+}
+const hex = (u8) => Array.from(u8, (b) => b.toString(16).padStart(2, "0")).join("");
+const ctrNonce = (n) => { const b = new Uint8Array(12); new DataView(b.buffer).setBigUint64(4, BigInt(n)); return b; };
+async function aesKey(raw, use) { return crypto.subtle.importKey("raw", raw, "AES-GCM", false, [use]); }
+
+// relayLink joins the room and runs the handshake. It returns an object
+// shaped like a data channel (send, readyState, onmessage, onclose, close),
+// so the rest of the page does not care which way the link runs.
+async function relayLink() {
+  const c = relayCfg();
+  if (!c || !R) return null;
+  const key = unb64u(R.rk);
+  const room = hex((await hmac(key, enc.encode("wm-b-room"))).slice(0, 16));
+  const protos = ["waymark"];
+  if (c.key) protos.push("k." + hex(enc.encode(c.key)));
+  let ws;
+  try { ws = new WebSocket(`${c.url}/r/${room}?s=a`, protos); } catch { return null; }
+  ws.binaryType = "arraybuffer";
+  const inbox = [];
+  let wake = () => {};
+  ws.onmessage = (ev) => { if (typeof ev.data !== "string") { inbox.push(new Uint8Array(ev.data)); wake(); } };
+  ws.onclose = () => wake();
+  const next = async (ms) => {
+    if (!inbox.length) await Promise.race([new Promise((res) => (wake = res)), sleep(ms)]);
+    return inbox.shift() || null;
+  };
+  const opened = await Promise.race([new Promise((res) => { ws.onopen = () => res(true); ws.onerror = () => res(false); }), sleep(10000).then(() => false)]);
+  if (!opened || ws.readyState !== 1) { try { ws.close(); } catch {} return null; }
+  const nP = crypto.getRandomValues(new Uint8Array(16));
+  ws.send(cat(enc.encode("WMR1"), Uint8Array.of(VERSION), nP, enc.encode(R.id)));
+  const m2 = await next(10000);
+  if (!m2 || m2.length !== 48) { try { ws.close(); } catch {} return null; }
+  const nA = m2.slice(0, 16);
+  if (!eq(m2.slice(16), await hmac(key, enc.encode("wm-b-relay-agent"), nP, nA))) { try { ws.close(); } catch {} return null; }
+  ws.send(await hmac(key, enc.encode("wm-b-relay-page"), nP, nA));
+  const sk = await aesKey(await hmac(key, enc.encode("wm-b-relay-p2a"), nP, nA), "encrypt");
+  const rk = await aesKey(await hmac(key, enc.encode("wm-b-relay-a2p"), nP, nA), "decrypt");
+  let sctr = 0, rctr = 0, sq = Promise.resolve(), rq = Promise.resolve();
+  const d = {
+    relay: true,
+    readyState: "open",
+    bufferedAmount: 0,
+    onmessage: null,
+    onclose: null,
+    send(str) {
+      if (d.readyState !== "open") throw new Error("closed");
+      const n = sctr++;
+      const b = enc.encode(str);
+      d.bufferedAmount += b.length;
+      // Boxes go out in order: each waits for the one before.
+      sq = sq.then(async () => {
+        const box = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv: ctrNonce(n) }, sk, b));
+        d.bufferedAmount -= b.length;
+        if (ws.readyState === 1) ws.send(box);
+      }).catch(() => d.close());
+    },
+    close() {
+      if (d.readyState === "closed") return;
+      d.readyState = "closed";
+      try { ws.close(); } catch {}
+      d.onclose?.();
+    },
+  };
+  const dec = new TextDecoder();
+  const take = (box) => {
+    const n = rctr++;
+    rq = rq.then(async () => {
+      const b = await crypto.subtle.decrypt({ name: "AES-GCM", iv: ctrNonce(n) }, rk, box);
+      d.onmessage?.({ data: dec.decode(b) });
+    }).catch(() => d.close()); // tampered or replayed: the link is over
+  };
+  inbox.splice(0).forEach(take);
+  ws.onmessage = (ev) => { if (typeof ev.data !== "string") take(new Uint8Array(ev.data)); };
+  ws.onclose = () => d.close();
+  // The relay closes a quiet socket: a ping now and then (answered by it).
+  const keep = setInterval(() => { if (ws.readyState === 1) ws.send("ping"); else clearInterval(keep); }, 25000);
+  return d;
+}
+
+// relayLoop tries the relay while the page is coming back, every few
+// seconds after the first direct tries. The first way that works wins.
+async function relayLoop() {
+  if (!relayCfg()) return;
+  await sleep(4000); // the network may simply be back
+  while (phase === "live" && linking) {
+    const d = await relayLink().catch(() => null);
+    if (d && phase === "live" && linking) {
+      kick?.();
+      closePC();
+      dc = d;
+      wire({}, d, []);
+      path = "relay";
+      linkUp();
+      upgradeLoop(d);
+      return;
+    }
+    if (d) d.close();
+    await sleep(5000);
+  }
+}
+
+// upgradeLoop tries the direct way every 20 s while the page is on the
+// relay. When it opens, the page moves to it and closes the relay link; the
+// Agent then takes the direct link it kept.
+async function upgradeLoop(d) {
+  while (phase === "live" && dc === d && d.readyState === "open") {
+    await sleep(20000);
+    if (phase !== "live" || dc !== d || linking) return;
+    const r = await directLink().catch(() => null);
+    if (!r) continue;
+    if (dc !== d || phase !== "live") { try { r.p.close(); } catch {} return; }
+    pc = r.p;
+    dc = r.d;
+    myFp = r.fp;
+    wire(r.p, r.d, r.backlog);
+    d.onclose = null;
+    d.close();
+    path = "";
+    linkUp();
+    return;
+  }
+}
+
+// directLink is one quiet try at the direct way, for upgradeLoop: no return
+// code, nothing on screen.
+async function directLink() {
+  if (!R) return null;
+  const key = unb64u(R.rk), afp = unb64u(R.fp);
+  const n = await newPC(key, afp);
+  const p = n.pc, d = n.dc;
+  const opened = new Promise((res) => {
+    d.onopen = () => res(true);
+    d.onclose = () => res(false);
+    p.onconnectionstatechange = () => p.connectionState === "failed" && res(false);
+  });
+  for (const ip of R.ips) {
+    try { await p.addIceCandidate({ candidate: `candidate:1 1 udp 2130706431 ${ip} ${R.port} typ host`, sdpMid: "0", sdpMLineIndex: 0 }); } catch {}
+  }
+  if (!(await Promise.race([opened, sleep(8000).then(() => false)]))) { p.close(); return null; }
+  const buf = [];
+  let wake = () => {};
+  d.onmessage = (ev) => { buf.push(ev.data); wake(); };
+  const mac = await hmac(key, enc.encode("wm-b-resume"), n.fp, afp);
+  try { d.send(JSON.stringify({ t: "resume", v: VERSION, id: R.id, fp: b64u(n.fp), mac: b64u(mac) })); } catch { p.close(); return null; }
+  await Promise.race([new Promise((res) => { wake = res; if (buf.length) res(); }), sleep(8000)]);
+  let m = null;
+  try { m = JSON.parse(buf[0]); } catch {}
+  const want = await hmac(key, enc.encode("wm-b-resumed"), n.fp, afp);
+  if (m?.t !== "resumed" || !m.mac || !eq(unb64u(m.mac), want)) { p.close(); return null; }
+  return { p, d, fp: n.fp, backlog: buf.slice(1) };
+}
+
 async function keepAwake() {
   try { window.WaymarkAndroid?.keepAwake(phase === "live"); } catch {}
   try { if (phase === "live" && "wakeLock" in navigator) wakeLock = await navigator.wakeLock.request("screen"); } catch {}
@@ -573,7 +754,7 @@ function renderTop() {
     ? `<span class="status wait">${esc(T("w_back"))}</span>`
     : Date.now() - lastSeen > 3000
       ? `<span class="status wait">${esc(T("w_lost"))}</span>`
-      : `<span class="status ok">${esc(T("online"))} · <span class="num">${latency} ms</span>${via}</span>`;
+      : `<span class="status ok">${esc(T("online"))} · <span class="num">${latency < 1 ? "<1" : latency} ms</span>${via}</span>`;
 }
 
 function slideText(s) {
@@ -656,6 +837,7 @@ function wireLive() {
     const n = parseInt($("gotoNum").value, 10);
     if (n > 0) handle(await call("pres.goto", { slide: n }));
   };
+  $("gotoNum").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("bGoto").click(); } });
   // Clicker keys on a laptop browser: arrows, PageUp/PageDown, B, Esc, F5.
   document.addEventListener("keydown", (e) => {
     if (phase !== "live" || !$("paneFiles").hidden || e.target.matches("input,select,textarea") || document.querySelector("dialog[open]")) return;
@@ -737,8 +919,11 @@ function renderFiles() {
       <td class="act">
         ${!e.dir && openable && agent.role !== "secretariat" ? `<button class="btn ghost small" type="button" data-act="open">${esc(T("openPres"))}</button>` : ""}
         ${e.dir ? "" : `<button class="btn ghost small" type="button" data-act="get" title="${esc(T("download"))}" aria-label="${esc(T("download"))}">↓</button>`}
-        <button class="btn ghost small" type="button" data-act="ren" title="${esc(T("rename"))}" aria-label="${esc(T("rename"))}">✎</button>
-        <button class="btn ghost small" type="button" data-act="del" title="${esc(T("delete"))}" aria-label="${esc(T("delete"))}">🗑</button></td></tr>`;
+        <details class="more"><summary class="btn ghost small" title="${esc(T("more"))}" aria-label="${esc(T("more"))}">⋯</summary>
+          <div class="menu">
+            <button class="btn ghost" type="button" data-act="ren">✎ ${esc(T("rename"))}</button>
+            <button class="btn ghost" type="button" data-act="del">🗑 ${esc(T("delete"))}</button>
+          </div></details></td></tr>`;
   });
   const up = curDir ? `<tr><td colspan="4"><button class="btn ghost small" type="button" data-act="up">↑ ${esc(T("up"))}</button></td></tr>` : "";
   $("cFiles").innerHTML = up + (rows.join("") || `<tr><td class="muted">${esc(T("emptyFolder"))}</td></tr>`);
@@ -754,6 +939,7 @@ async function onFileAction(e) {
   const el = e.target.closest("[data-act]");
   if (!el) return;
   e.preventDefault();
+  el.closest("details.more")?.removeAttribute("open");
   if (el.dataset.act === "up") { curDir = curDir.includes("/") ? curDir.slice(0, curDir.lastIndexOf("/")) : ""; renderFiles(); return; }
   const tr = el.closest("tr");
   const path = tr.dataset.path;

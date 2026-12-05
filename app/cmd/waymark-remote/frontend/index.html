@@ -54,12 +54,15 @@
 <main id="agentView" hidden>
   <div class="grid">
     <div class="stack">
-      <div class="card">
+      <div class="card" id="pairCard">
         <h2 data-i18n="connect"></h2>
         <p class="small muted" data-i18n="connectLead"></p>
         <input id="codeInput" class="code" type="text" inputmode="text" autocomplete="off" spellcheck="false" placeholder="XXXX-XXXX-XXXX" maxlength="19">
         <div class="row end" style="margin-top:10px"><button id="btnConnect" class="btn primary" data-i18n="connectBtn"></button></div>
         <div id="connectMsg" class="msg" hidden></div>
+      </div>
+      <div class="card" id="pairMore" hidden>
+        <button id="btnPairMore" class="btn" data-i18n="pairAnother"></button>
       </div>
       <div class="card">
         <h2 data-i18n="phone"></h2>
@@ -92,7 +95,7 @@
         <p id="folderPath" class="small muted" style="word-break:break-all"></p>
         <div class="row">
           <button id="btnOpenFolder" class="btn" data-i18n="openFolder"></button>
-          <button id="btnChangeFolder" class="btn ghost" data-i18n="changeFolder"></button>
+          <button id="btnChangeFolder" class="btn" data-i18n="changeFolder"></button>
         </div>
       </div>
     </div>
@@ -112,10 +115,10 @@
         <h2 data-i18n="files"></h2>
         <table class="files"><tbody id="aFiles"></tbody></table>
       </div>
-      <div class="card">
-        <h2 data-i18n="log"></h2>
+      <details class="card fold">
+        <summary><h2 data-i18n="log"></h2></summary>
         <div id="aLog" class="log"></div>
-      </div>
+      </details>
     </div>
   </div>
 </main>
@@ -130,7 +133,7 @@
         <div id="bigCode" class="bigcode num">…</div>
         <div id="codeIface" class="small muted" style="margin-top:6px"></div>
         <details class="small" style="margin-top:8px"><summary data-i18n="otherCodes"></summary><div id="codesAlt" class="codes-alt"></div></details>
-        <div class="row" style="margin-top:10px"><button id="btnNewCode" class="btn ghost" data-i18n="newCode"></button></div>
+        <div class="row" style="margin-top:10px"><button id="btnNewCode" class="btn" data-i18n="newCode"></button></div>
         <div id="sasBox" class="msg info" hidden>
           <div data-i18n="sasLead"></div>
           <div id="sasNum" class="sas num"></div>
@@ -170,11 +173,11 @@
             <button class="btn" id="bStart" data-i18n="startShow"></button>
             <button class="btn" id="bBlack" data-i18n="black"></button>
             <div class="row wide">
-              <input id="gotoNum" type="number" min="1" inputmode="numeric" style="max-width:120px" aria-label="Slide">
+              <input id="gotoNum" type="number" min="1" inputmode="numeric" enterkeyhint="go" style="max-width:120px" data-i18n-placeholder="slideNo">
               <button class="btn" id="bGoto" data-i18n="goto"></button>
               <span class="spacer" style="flex:1"></span>
               <button class="btn" id="bEnd" data-i18n="endShow"></button>
-              <button class="btn ghost" id="bClose" data-i18n="closeFile"></button>
+              <button class="btn" id="bClose" data-i18n="closeFile"></button>
             </div>
           </div>
           <p class="small muted" data-i18n="keysHint" style="margin-top:12px"></p>
@@ -185,8 +188,8 @@
             <button id="fUpload" class="btn primary" data-i18n="upload"></button>
             <button id="fUploadDir" class="btn" data-i18n="uploadDir"></button>
             <button id="fMkdir" class="btn" data-i18n="mkdir"></button>
-            <button id="fRefresh" class="btn ghost" data-i18n="refresh"></button>
-            <button id="fOpFolder" class="btn ghost" data-i18n="opFolder"></button>
+            <button id="fRefresh" class="btn" data-i18n="refresh"></button>
+            <button id="fOpFolder" class="btn" data-i18n="opFolder"></button>
           </div>
           <div id="dropZone" class="drop" data-i18n="dropHere"></div>
           <div class="small muted" id="curDir"></div>
@@ -195,10 +198,10 @@
           <div id="fileMsg" class="msg err" hidden></div>
         </section>
       </div>
-      <div class="card">
-        <h2 data-i18n="log"></h2>
+      <details class="card fold">
+        <summary><h2 data-i18n="log"></h2></summary>
         <div id="cLog" class="log"></div>
-      </div>
+      </details>
     </div>
   </div>
 </main>

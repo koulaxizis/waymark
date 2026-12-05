@@ -57,14 +57,20 @@ access key, then Save. Paired Agents learn the relay over the encrypted
 link within a second; nothing is set on the Agent. The Agent and the
 Controller then show "over relay (internet)" whenever the link uses it.
 
+On a **phone** (the page or the Android app): in the step after the QR, open
+"Relay" and fill in the same address and key. The phone tells the Agent, and
+comes back over the relay when the two share no network (0.1.2).
+
 ## Protocol
 
 ```
 GET <url>/r/<room>?s=c   the Controller waits in its room
 GET <url>/r/<room>?s=a   an Agent joins the oldest waiting Controller
 Authorization: Bearer <access key>
+Sec-WebSocket-Protocol: waymark, k.<access key in hex>   (from a browser)
 ```
 
-The room is a random name per Controller. Binary messages go to the peer;
+A browser cannot set headers on a WebSocket, so the phone sends the key as a
+subprotocol and the relay answers with `waymark`. The room is a random name per Controller, or per paired phone. Binary messages go to the peer;
 the text message `ping` is answered with `pong`. When one side closes, the
 other is closed. A message is at most 1 MiB on Cloudflare.

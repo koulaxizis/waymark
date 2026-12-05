@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -24,6 +25,7 @@ import (
 	"github.com/koulaxizis/waymark/app/internal/files"
 	"github.com/koulaxizis/waymark/app/internal/pres"
 	"github.com/koulaxizis/waymark/app/internal/proto"
+	"github.com/koulaxizis/waymark/app/internal/relay"
 	"github.com/koulaxizis/waymark/app/internal/rtc"
 )
 
@@ -96,6 +98,7 @@ func (x resumer) Wait(stop <-chan struct{}) (agent.Link, error) {
 }
 func (x resumer) TryCode(c string) bool { return x.r.TryCode(c) }
 func (x resumer) Port() int             { return x.r.Port() }
+func (x resumer) SetRelay(url, key string) { x.r.SetRelay(url, key) }
 
 func TestBrowserController(t *testing.T) {
 	root, _ := filepath.Abs("../../remote")
@@ -133,7 +136,12 @@ func TestBrowserController(t *testing.T) {
 	upData := bytes.Repeat([]byte("Waymark upload test line.\n"), 9000) // ~230 KB, several chunks
 	os.WriteFile(upload, upData, 0o644)
 
+	// A relay for the last step: the page loses every direct way and comes
+	// back over it (0.1.2).
+	rsrv := httptest.NewServer(relay.Handler("e2e key"))
+	defer rsrv.Close()
 	cmd := exec.Command("node", "browser.mjs", inv.URL, codeFile, upload, out)
+	cmd.Env = append(os.Environ(), "WM_RELAY_URL="+"ws"+strings.TrimPrefix(rsrv.URL, "http"), "WM_RELAY_KEY=e2e key")
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	if err := cmd.Start(); err != nil {
@@ -172,7 +180,7 @@ func TestBrowserController(t *testing.T) {
 		t.Fatalf("page script: %v\n%s", err, stderr.String())
 	}
 	var res struct {
-		SAS, Slide, Resumed, DownloadSHA string
+		SAS, Slide, Resumed, Relayed, DownloadSHA string
 	}
 	lines := strings.Split(strings.TrimSpace(stdout.String()), "\n")
 	if err := json.Unmarshal([]byte(lines[len(lines)-1]), &res); err != nil {
@@ -186,6 +194,9 @@ func TestBrowserController(t *testing.T) {
 	}
 	if res.Resumed != "3 / 5" {
 		t.Errorf("slide after a reload and Next: %q (the page did not come back)", res.Resumed)
+	}
+	if res.Relayed != "4 / 5" {
+		t.Errorf("slide over the relay: %q (the page did not come back over it)", res.Relayed)
 	}
 	got, err := os.ReadFile(filepath.Join(dir, "notes.txt"))
 	if err != nil || !bytes.Equal(got, upData) {

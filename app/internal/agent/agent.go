@@ -313,6 +313,10 @@ func (a *Agent) keepBrowser(p *peer, c Link, err error) (Link, error) {
 	default:
 	}
 	p.conn = nc
+	p.path = pair.Path{}
+	if k, ok := nc.(interface{ Kind() string }); ok && k.Kind() == "relay" {
+		p.path.Kind = netif.Relay // the page came back over the relay (0.1.2)
+	}
 	p.lastSeq = 0 // a reloaded page counts from 1 again; the old link is gone
 	delete(a.lostAt, p.info.ID)
 	a.mu.Unlock()
@@ -425,6 +429,24 @@ func (a *Agent) serve(p *peer, c Link) error {
 				a.mu.Unlock()
 				if moved {
 					a.changed()
+				}
+			}
+			continue
+		}
+		if m.T == proto.TAddrs && p.pairing == nil && p.resume != nil {
+			// A browser tells the relay it uses when no network reaches
+			// this Agent (0.1.2). The key stays in memory only.
+			var d struct {
+				Relay *struct {
+					URL string `json:"url"`
+					Key string `json:"key"`
+				} `json:"relay"`
+			}
+			if rs, ok := p.resume.(interface{ SetRelay(url, key string) }); ok && json.Unmarshal(m.Data, &d) == nil {
+				if d.Relay != nil {
+					rs.SetRelay(d.Relay.URL, d.Relay.Key)
+				} else {
+					rs.SetRelay("", "")
 				}
 			}
 			continue
