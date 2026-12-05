@@ -23,6 +23,11 @@ try {
   await page.goto(url);
   await shot("1-setup");
   await page.fill("#nameInput", "Test phone");
+  if (process.env.WM_RELAY_URL) {
+    await page.click("#relayFold summary");
+    await page.fill("#relayUrlIn", process.env.WM_RELAY_URL);
+    await page.fill("#relayKeyIn", process.env.WM_RELAY_KEY || "");
+  }
   await page.click("#btnSetup");
   await page.waitForFunction(() => /^[0-9A-Z]{4}-[0-9A-Z]{4}-[0-9A-Z]{4}$/.test(document.getElementById("retCode").textContent), null, { timeout: 15000 });
   const code = await page.textContent("#retCode");
@@ -69,7 +74,27 @@ try {
   await page.waitForFunction(() => document.getElementById("cSlide").textContent === "3 / 5", null, { timeout: 10000 });
   const resumed = await page.textContent("#cSlide");
   await shot("6-resumed");
-  log(JSON.stringify({ SAS: sas, Slide: slide, Resumed: resumed }));
+  // Every direct way gone: the page knows only an address that never
+  // answers, so it comes back over the relay.
+  let relayed = "";
+  if (process.env.WM_RELAY_URL) {
+    await page.evaluate(() => {
+      const r = JSON.parse(localStorage.getItem("wm.resume"));
+      r.ips = ["192.0.2.1"];
+      r.port = 9;
+      localStorage.setItem("wm.resume", JSON.stringify(r));
+    });
+    await page.reload();
+    await page.waitForSelector("#sLive:not([hidden])", { timeout: 10000 });
+    await page.waitForFunction(() => /relay/i.test(document.getElementById("topStatus").textContent) && document.querySelector("#topStatus .status.ok"), null, { timeout: 60000 });
+    log("relayed:", await page.textContent("#topStatus"));
+    await page.waitForFunction(() => document.getElementById("cSlide").textContent === "3 / 5", null, { timeout: 10000 });
+    await page.click("#bNext");
+    await page.waitForFunction(() => document.getElementById("cSlide").textContent === "4 / 5", null, { timeout: 10000 });
+    relayed = await page.textContent("#cSlide");
+    await shot("7-relay");
+  }
+  log(JSON.stringify({ SAS: sas, Slide: slide, Resumed: resumed, Relayed: relayed }));
 } finally {
   await browser.close();
 }

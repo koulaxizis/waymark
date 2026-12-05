@@ -9,6 +9,9 @@
 //	GET <url>/r/<room>?s=c   the Controller waits in its room
 //	GET <url>/r/<room>?s=a   an Agent joins the oldest waiting Controller
 //	Authorization: Bearer <access key>   when the relay has one
+//	Sec-WebSocket-Protocol: waymark, k.<access key in hex>   the same, from
+//	a browser, which cannot set headers on a WebSocket (0.1.2); the relay
+//	answers with the protocol "waymark"
 //
 // Binary messages go to the peer; the text message "ping" is answered with
 // "pong" and goes nowhere. When one side closes, the relay closes the other.
@@ -17,12 +20,14 @@ package relay
 
 import (
 	"crypto/subtle"
+	"encoding/hex"
 	"errors"
 	"io"
 	"net"
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -162,6 +167,35 @@ func (c *Conn) keepalive() {
 	}
 }
 
+// ReadMessage returns the next binary message whole, for a peer that frames
+// its own messages (the browser over the relay). Do not mix it with Read.
+func (c *Conn) ReadMessage() ([]byte, error) {
+	c.rmu.Lock()
+	defer c.rmu.Unlock()
+	if err := c.fill(); err != nil {
+		return nil, err
+	}
+	b := c.buf
+	c.buf = nil
+	return b, nil
+}
+
+// Protocol is the WebSocket subprotocol a browser asks for; its access key
+// rides in a second one, "k." and the key in hex.
+const Protocol = "waymark"
+
+// KeyFromProtocols finds the access key a browser sent as a subprotocol.
+func KeyFromProtocols(ps []string) string {
+	for _, p := range ps {
+		if h, ok := strings.CutPrefix(p, "k."); ok {
+			if b, err := hex.DecodeString(h); err == nil {
+				return string(b)
+			}
+		}
+	}
+	return ""
+}
+
 // fill reads until there is data in buf; text messages ("pong") are skipped.
 // The caller holds rmu or is the only reader.
 func (c *Conn) fill() error {
@@ -278,12 +312,19 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if s.key != "" {
 		got, _ := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+		if got == "" {
+			got = KeyFromProtocols(websocket.Subprotocols(r))
+		}
 		if subtle.ConstantTimeCompare([]byte(got), []byte(s.key)) != 1 {
 			http.Error(w, "access key needed", http.StatusUnauthorized)
 			return
 		}
 	}
-	ws, err := s.up.Upgrade(w, r, nil)
+	var hdr http.Header
+	if slices.Contains(websocket.Subprotocols(r), Protocol) {
+		hdr = http.Header{"Sec-Websocket-Protocol": {Protocol}}
+	}
+	ws, err := s.up.Upgrade(w, r, hdr)
 	if err != nil {
 		return
 	}

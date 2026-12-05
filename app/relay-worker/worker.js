@@ -7,6 +7,7 @@
 //   GET /r/<room>?s=c   the Controller waits in its room
 //   GET /r/<room>?s=a   an Agent joins the oldest waiting Controller
 //   Authorization: Bearer <ACCESS_KEY>   (the Worker refuses all until it is set)
+//   or, from a browser, Sec-WebSocket-Protocol: waymark, k.<ACCESS_KEY in hex>
 // Binary messages go to the peer; "ping" is answered with "pong". When one
 // side closes, the other is closed. Nothing is stored or logged.
 
@@ -22,11 +23,20 @@ export default {
     // Closed until the owner sets the ACCESS_KEY secret: a relay without a
     // key would carry anyone's traffic on the owner's account.
     if (!env.ACCESS_KEY) return new Response("set the ACCESS_KEY secret first\n", { status: 503 });
-    const got = (req.headers.get("Authorization") || "").replace(/^Bearer /, "");
+    const protos = (req.headers.get("Sec-WebSocket-Protocol") || "").split(",").map((s) => s.trim());
+    const got = (req.headers.get("Authorization") || "").replace(/^Bearer /, "") || keyOf(protos);
     if (!(await same(got, env.ACCESS_KEY))) return new Response("access key needed\n", { status: 401 });
     return env.ROOMS.get(env.ROOMS.idFromName(m[1])).fetch(req);
   },
 };
+
+// keyOf reads the access key a browser sends as the subprotocol "k.<hex>",
+// since a browser cannot set headers on a WebSocket.
+function keyOf(protos) {
+  const p = protos.find((x) => x.startsWith("k."));
+  if (!p || !/^k\.([0-9a-f]{2})+$/.test(p)) return "";
+  return new TextDecoder().decode(Uint8Array.from(p.slice(2).match(/../g), (h) => parseInt(h, 16)));
+}
 
 // same compares two strings in constant time, through their hashes so the
 // lengths do not matter.
@@ -47,10 +57,13 @@ export class Room {
   async fetch(req) {
     const side = new URL(req.url).searchParams.get("s");
     const [client, server] = Object.values(new WebSocketPair());
+    // A browser asked for the "waymark" subprotocol and must get it back.
+    const browser = (req.headers.get("Sec-WebSocket-Protocol") || "").split(",").some((s) => s.trim() === "waymark");
+    const ok = () => new Response(null, { status: 101, webSocket: client, headers: browser ? { "Sec-WebSocket-Protocol": "waymark" } : {} });
     if (side === "c") {
       this.state.acceptWebSocket(server, ["c"]);
       server.serializeAttachment({ id: crypto.randomUUID(), peer: null, t: Date.now() });
-      return new Response(null, { status: 101, webSocket: client });
+      return ok();
     }
     const waiting = this.state
       .getWebSockets("c")
@@ -59,7 +72,7 @@ export class Room {
     if (!waiting.length) {
       server.accept();
       server.close(1013, "no controller");
-      return new Response(null, { status: 101, webSocket: client });
+      return ok();
     }
     const c = waiting[0];
     const ca = c.deserializeAttachment();
@@ -68,7 +81,7 @@ export class Room {
     server.serializeAttachment({ id, peer: ca.id, t: Date.now() });
     ca.peer = id;
     c.serializeAttachment(ca);
-    return new Response(null, { status: 101, webSocket: client });
+    return ok();
   }
 
   peerOf(ws) {
