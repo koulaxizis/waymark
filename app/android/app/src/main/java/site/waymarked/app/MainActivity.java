@@ -51,11 +51,14 @@ public class MainActivity extends Activity {
     private static final int REQ_CAMERA = 1;
     private static final int REQ_FILES = 2;
     private static final int REQ_BT = 4;
+    private static final int REQ_BTLINK = 5;
 
     private WebView web;
     private PermissionRequest pendingPermission;
     private ValueCallback<Uri[]> pendingFiles;
     private Clicker clicker;
+    private BtLink btLink;
+    private boolean btAsked; // ask for "Nearby devices" once per run, not on every try
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -227,6 +230,7 @@ public class MainActivity extends Activity {
 
     @Override
     public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
+        if (code == REQ_BTLINK) return; // the page tries Bluetooth again by itself
         if (code == REQ_BT) {
             boolean all = results.length > 0;
             for (int r : results) all &= r == PackageManager.PERMISSION_GRANTED;
@@ -282,6 +286,22 @@ public class MainActivity extends Activity {
         return Build.VERSION.SDK_INT < 31
                 || (checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
                 && checkSelfPermission(Manifest.permission.BLUETOOTH_ADVERTISE) == PackageManager.PERMISSION_GRANTED);
+    }
+
+    // ---------- Bluetooth link to the Agent (0.2) ----------
+
+    private synchronized BtLink btLink() {
+        if (btLink == null) {
+            btLink = new BtLink((id, event, data) -> runOnUiThread(() -> web.evaluateJavascript(
+                    "window.wmBT && window.wmBT(" + id + "," + JSONObject.quote(event) + "," + JSONObject.quote(data) + ")", null)));
+        }
+        return btLink;
+    }
+
+    /** The link needs only "Nearby devices" (connect) on Android 12+. */
+    private boolean btLinkAllowed() {
+        return Build.VERSION.SDK_INT < 31
+                || checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED;
     }
 
     /** While the clicker is connected, volume up is next and volume down previous. */
@@ -426,6 +446,35 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> {
                 if (clicker != null) clicker.stop();
             });
+        }
+
+        @JavascriptInterface
+        public boolean btSupported() {
+            return BtLink.supported();
+        }
+
+        /** Opens a stream to the Agent's Bluetooth door; 0 when it cannot try now. */
+        @JavascriptInterface
+        public int btOpen(String addr) {
+            if (!BtLink.supported()) return 0;
+            if (!btLinkAllowed()) {
+                if (!btAsked) {
+                    btAsked = true;
+                    runOnUiThread(() -> requestPermissions(new String[]{Manifest.permission.BLUETOOTH_CONNECT}, REQ_BTLINK));
+                }
+                return 0;
+            }
+            return btLink().open(addr);
+        }
+
+        @JavascriptInterface
+        public boolean btSend(int id, String b64) {
+            return btLink != null && btLink.send(id, b64);
+        }
+
+        @JavascriptInterface
+        public void btClose(int id) {
+            if (btLink != null) btLink.close(id);
         }
 
         @JavascriptInterface

@@ -87,8 +87,9 @@ func (r *Resume) TryCode(s string) bool {
 }
 
 // Wait blocks until the page is back, the resume time is over, or stop is
-// closed, and returns the new link. With a relay set, the page may come
-// back over it too; it then moves to a direct link as soon as one opens.
+// closed, and returns the new link. With a relay set, or a Bluetooth door
+// open, the page may come back over it too; it then moves to a direct link
+// as soon as one opens.
 func (r *Resume) Wait(stop <-chan struct{}) (Conn, error) {
 	r.mu.Lock()
 	if l := r.next; l != nil {
@@ -102,20 +103,40 @@ func (r *Resume) Wait(stop <-chan struct{}) (Conn, error) {
 	} else {
 		r.mu.Unlock()
 	}
+	// The relay and Bluetooth (0.2) bring the page back as a boxed link;
+	// the first way that works wins.
 	var relayed chan *RelayLink
-	if cfg := r.relayCfg(); cfg != nil {
+	cfg, door := r.relayCfg(), currentBT()
+	if cfg != nil || door != nil {
 		relayed = make(chan *RelayLink, 1)
 		rstop := make(chan struct{})
 		defer close(rstop)
-		go func() {
-			if rl, err := waitRelay(*cfg, r.key, r.ID, rstop); err == nil {
-				select {
-				case relayed <- rl:
-				case <-rstop:
-					rl.Close()
+		if cfg != nil {
+			go func() {
+				if rl, err := waitRelay(*cfg, r.key, r.ID, rstop); err == nil {
+					select {
+					case relayed <- rl:
+					case <-rstop:
+						rl.Close()
+					}
 				}
-			}
-		}()
+			}()
+		}
+		if door != nil {
+			btch, done := door.expect(r.ID, r.key)
+			defer done()
+			go func() {
+				select {
+				case l := <-btch:
+					select {
+					case relayed <- l:
+					case <-rstop:
+						l.Close()
+					}
+				case <-rstop:
+				}
+			}()
+		}
 	}
 	for {
 		if time.Now().After(r.Until) {

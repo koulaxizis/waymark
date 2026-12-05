@@ -15,9 +15,11 @@ import (
 	wr "github.com/wailsapp/wails/v2/pkg/runtime"
 
 	"github.com/koulaxizis/waymark/app/internal/agent"
+	"github.com/koulaxizis/waymark/app/internal/btlink"
 	"github.com/koulaxizis/waymark/app/internal/files"
 	"github.com/koulaxizis/waymark/app/internal/pres"
 	"github.com/koulaxizis/waymark/app/internal/proto"
+	"github.com/koulaxizis/waymark/app/internal/rtc"
 	"github.com/koulaxizis/waymark/app/internal/screen"
 )
 
@@ -27,6 +29,9 @@ func (a *App) agentFolder() string {
 	}
 	return filepath.Join(exeDir(), "Waymark")
 }
+
+// btDoorOnce opens the Bluetooth door once per run.
+var btDoorOnce sync.Once
 
 func (a *App) startAgent() error {
 	a.mu.Lock()
@@ -53,6 +58,17 @@ func (a *App) startAgent() error {
 	ag := agent.New(name, Version, store, pm, &agentUI{app: a})
 	ag.SetCapture(screen.Capture)
 	ag.SetDisplays(screen.Displays)
+	ag.SetBT(rtc.BTAddr)
+	btDoorOnce.Do(func() {
+		// The Android app's way in when no network and no relay reach this
+		// laptop (0.2). No adapter, or Bluetooth off: no door, nothing shown.
+		go func() {
+			if ln, addr, err := btlink.Listen(); err == nil {
+				rtc.OpenBTDoor(ln, addr.String())
+				a.logf("Bluetooth open for the phone app at %s", addr)
+			}
+		}()
+	})
 	a.mu.Lock()
 	ag.AllowScreen(!a.cfg.ScreenOff)
 	a.mu.Unlock()

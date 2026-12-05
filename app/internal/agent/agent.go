@@ -68,6 +68,7 @@ type Agent struct {
 	// gives the size of each display for the check of the slide shape.
 	checking chan struct{}
 	displays func() [][2]int
+	btAddr   func() string // the Bluetooth door for the Android app (0.2)
 
 	// Screen viewing (0.2): the capture function, whether the presenter
 	// allows it, and when each Controller last took a picture.
@@ -131,6 +132,25 @@ func (a *Agent) SetCapture(f func(display, width int) (proto.Screen, error)) {
 	a.mu.Lock()
 	a.capture = f
 	a.mu.Unlock()
+}
+
+// SetBT gives the address of this Agent's Bluetooth door ("MAC/channel"),
+// which the Android app dials when nothing else reaches the Agent (0.2).
+func (a *Agent) SetBT(addr func() string) {
+	a.mu.Lock()
+	a.btAddr = addr
+	a.mu.Unlock()
+}
+
+// BTAddr is the Bluetooth door's address, "" without one.
+func (a *Agent) BTAddr() string {
+	a.mu.Lock()
+	f := a.btAddr
+	a.mu.Unlock()
+	if f == nil {
+		return ""
+	}
+	return f()
 }
 
 // SetDisplays gives the check the size of each display, the main one first.
@@ -328,7 +348,7 @@ func (a *Agent) sendAddrs(p *peer, c Link) {
 	if p.resume == nil || c == nil {
 		return
 	}
-	d := proto.AddrsData{Port: p.resume.Port()}
+	d := proto.AddrsData{Port: p.resume.Port(), BT: a.BTAddr()}
 	for _, f := range netif.List() {
 		d.Addrs = append(d.Addrs, proto.Addr{IP: f.IP.String(), Kind: f.Kind})
 	}
@@ -461,8 +481,13 @@ func (a *Agent) keepBrowser(p *peer, c Link, err error) (Link, error) {
 	}
 	p.conn = nc
 	p.path = pair.Path{}
-	if k, ok := nc.(interface{ Kind() string }); ok && k.Kind() == "relay" {
-		p.path.Kind = netif.Relay // the page came back over the relay (0.1.2)
+	if k, ok := nc.(interface{ Kind() string }); ok {
+		switch k.Kind() {
+		case "relay":
+			p.path.Kind = netif.Relay // the page came back over the relay (0.1.2)
+		case "bluetooth":
+			p.path.Kind = netif.Bluetooth // the Android app came back over Bluetooth (0.2)
+		}
 	}
 	p.lastSeq = 0 // a reloaded page counts from 1 again; the old link is gone
 	delete(a.lostAt, p.info.ID)

@@ -10,8 +10,10 @@ import (
 	"bytes"
 	"crypto/rand"
 	"encoding/base64"
+	"encoding/binary"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -22,6 +24,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/gorilla/websocket"
 
 	"github.com/koulaxizis/waymark/app/internal/agent"
 	"github.com/koulaxizis/waymark/app/internal/files"
@@ -137,6 +141,7 @@ func TestBrowserController(t *testing.T) {
 		return proto.Screen{Image: onePixel, Mime: "image/png", W: 1280, H: 720, Displays: 1}, nil
 	})
 	defer ag.Close()
+	ag.SetBT(rtc.BTAddr)
 
 	inv, err := rtc.NewInvite(ag.Name)
 	if err != nil {
@@ -153,8 +158,13 @@ func TestBrowserController(t *testing.T) {
 	// back over it (0.1.2).
 	rsrv := httptest.NewServer(relay.Handler("e2e key"))
 	defer rsrv.Close()
+	// A Bluetooth door for the very last step: a TCP socket stands in for
+	// RFCOMM, and a WebSocket stands in for the Android app's bridge (0.2).
+	bproxy := btProxy(t)
+	defer bproxy.Close()
 	cmd := exec.Command("node", "browser.mjs", inv.URL, codeFile, upload, out)
-	cmd.Env = append(os.Environ(), "WM_RELAY_URL="+"ws"+strings.TrimPrefix(rsrv.URL, "http"), "WM_RELAY_KEY=e2e key")
+	cmd.Env = append(os.Environ(), "WM_RELAY_URL="+"ws"+strings.TrimPrefix(rsrv.URL, "http"), "WM_RELAY_KEY=e2e key",
+		"WM_BT_PROXY="+"ws"+strings.TrimPrefix(bproxy.URL, "http"))
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	if err := cmd.Start(); err != nil {
@@ -195,6 +205,7 @@ func TestBrowserController(t *testing.T) {
 	var res struct {
 		SAS, Slide, Resumed, Relayed, DownloadSHA string
 		Notes, RelayNotes, Timer, Screen, Check   string
+		Bluetooth                                 string
 	}
 	lines := strings.Split(strings.TrimSpace(stdout.String()), "\n")
 	if err := json.Unmarshal([]byte(lines[len(lines)-1]), &res); err != nil {
@@ -218,6 +229,9 @@ func TestBrowserController(t *testing.T) {
 	if res.Timer == "" || res.Timer == "20:00" {
 		t.Errorf("talk timer did not run: %q", res.Timer)
 	}
+	if res.Bluetooth != "5 / 5" {
+		t.Errorf("over Bluetooth: %q", res.Bluetooth)
+	}
 	if res.Check != "2" { // size, fonts: the fake PDF has no pages to count
 		t.Errorf("presentation check: %q items fine", res.Check)
 	}
@@ -235,4 +249,60 @@ func TestBrowserController(t *testing.T) {
 	if err != nil || !bytes.Equal(dl, big) {
 		t.Errorf("download did not arrive intact (%v, %d bytes)", err, len(dl))
 	}
+}
+
+// btProxy opens the Agent's Bluetooth door on a TCP socket and serves a
+// WebSocket that carries one stream to it: each binary message one framed
+// message, as the Android app's BtLink does over RFCOMM.
+func btProxy(t *testing.T) *httptest.Server {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	door := rtc.OpenBTDoor(ln, "AA:BB:CC:DD:EE:FF/5")
+	t.Cleanup(func() { door.Close() })
+	up := websocket.Upgrader{CheckOrigin: func(*http.Request) bool { return true }}
+	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("addr") != "AA:BB:CC:DD:EE:FF/5" {
+			http.Error(w, "wrong address", http.StatusBadRequest)
+			return
+		}
+		ws, err := up.Upgrade(w, r, nil)
+		if err != nil {
+			return
+		}
+		c, err := net.Dial("tcp", ln.Addr().String())
+		if err != nil {
+			ws.Close()
+			return
+		}
+		go func() {
+			defer c.Close()
+			for {
+				_, b, err := ws.ReadMessage()
+				if err != nil {
+					return
+				}
+				h := make([]byte, 4)
+				binary.BigEndian.PutUint32(h, uint32(len(b)))
+				if _, err := c.Write(append(h, b...)); err != nil {
+					return
+				}
+			}
+		}()
+		defer ws.Close()
+		for {
+			h := make([]byte, 4)
+			if _, err := io.ReadFull(c, h); err != nil {
+				return
+			}
+			b := make([]byte, binary.BigEndian.Uint32(h))
+			if _, err := io.ReadFull(c, b); err != nil {
+				return
+			}
+			if ws.WriteMessage(websocket.BinaryMessage, b) != nil {
+				return
+			}
+		}
+	}))
 }

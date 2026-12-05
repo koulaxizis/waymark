@@ -369,6 +369,7 @@ async function onMsg(m) {
         R.ips = list.map((a) => a.ip);
         R.kinds = Object.fromEntries(list.map((a) => [a.ip, a.kind]));
         R.port = d.port;
+        R.bt = typeof d.bt === "string" && /^[0-9A-F:]{17}\/\d{1,2}$/i.test(d.bt) ? d.bt : "";
         saveR();
         findPath();
       }
@@ -438,7 +439,7 @@ function linkUp() {
 // the "over Wi-Fi" note at the top.
 async function findPath() {
   const p = pc;
-  if (dc?.relay) { path = "relay"; renderTop(); return; }
+  if (dc?.relay) { path = dc.kind || "relay"; renderTop(); return; }
   if (!p) return;
   try {
     const st = await p.getStats();
@@ -490,6 +491,7 @@ async function relink() {
   $("backCodeBox").hidden = true;
   renderTop();
   relayLoop();
+  btLoop();
   for (let tries = 1; phase === "live" && linking; tries++) {
     if (!R || Date.now() > R.until) { forgetR(); ended("w_ended"); return; }
     let ok = false;
@@ -576,9 +578,7 @@ const hex = (u8) => Array.from(u8, (b) => b.toString(16).padStart(2, "0")).join(
 const ctrNonce = (n) => { const b = new Uint8Array(12); new DataView(b.buffer).setBigUint64(4, BigInt(n)); return b; };
 async function aesKey(raw, use) { return crypto.subtle.importKey("raw", raw, "AES-GCM", false, [use]); }
 
-// relayLink joins the room and runs the handshake. It returns an object
-// shaped like a data channel (send, readyState, onmessage, onclose, close),
-// so the rest of the page does not care which way the link runs.
+// relayLink joins the room and runs the handshake over it.
 async function relayLink() {
   const c = relayCfg();
   if (!c || !R) return null;
@@ -589,28 +589,56 @@ async function relayLink() {
   let ws;
   try { ws = new WebSocket(`${c.url}/r/${room}?s=a`, protos); } catch { return null; }
   ws.binaryType = "arraybuffer";
-  const inbox = [];
-  let wake = () => {};
-  ws.onmessage = (ev) => { if (typeof ev.data !== "string") { inbox.push(new Uint8Array(ev.data)); wake(); } };
-  ws.onclose = () => wake();
-  const next = async (ms) => {
-    if (!inbox.length) await Promise.race([new Promise((res) => (wake = res)), sleep(ms)]);
-    return inbox.shift() || null;
-  };
+  const port = msgPort();
+  ws.onmessage = (ev) => { if (typeof ev.data !== "string") port.take(new Uint8Array(ev.data)); };
+  ws.onclose = () => port.end();
+  port.out = (b) => { if (ws.readyState === 1) ws.send(b); };
+  port.shut = () => { try { ws.close(); } catch {} };
   const opened = await Promise.race([new Promise((res) => { ws.onopen = () => res(true); ws.onerror = () => res(false); }), sleep(10000).then(() => false)]);
-  if (!opened || ws.readyState !== 1) { try { ws.close(); } catch {} return null; }
+  if (!opened || ws.readyState !== 1) { port.shut(); return null; }
+  const d = await boxLink(port, "relay");
+  // The relay closes a quiet socket: a ping now and then (answered by it).
+  if (d) { const keep = setInterval(() => { if (ws.readyState === 1 && d.readyState === "open") ws.send("ping"); else clearInterval(keep); }, 25000); }
+  return d;
+}
+
+// msgPort is a socket that carries whole messages, as boxLink wants it:
+// take() and end() feed it, out() and shut() are set by its owner.
+function msgPort() {
+  const inbox = [];
+  let wake = () => {}, ended = false, onmsg = null, onend = null;
+  return {
+    out: () => {},
+    shut: () => {},
+    take(b) { if (onmsg) onmsg(b); else { inbox.push(b); wake(); } },
+    end() { if (ended) return; ended = true; wake(); onend?.(); },
+    async next(ms) {
+      if (!inbox.length && !ended) await Promise.race([new Promise((res) => (wake = res)), sleep(ms)]);
+      return inbox.shift() || null;
+    },
+    listen(fn, endFn) { onmsg = fn; onend = endFn; inbox.splice(0).forEach(fn); if (ended) endFn(); },
+  };
+}
+
+// boxLink runs the page end of the handshake (package rtc, relaylink.go) on
+// a message port and returns an object shaped like a data channel (send,
+// readyState, onmessage, onclose, close), so the rest of the page does not
+// care which way the link runs: the relay, or Bluetooth from the app.
+async function boxLink(port, kind) {
+  const key = unb64u(R.rk);
   const nP = crypto.getRandomValues(new Uint8Array(16));
-  ws.send(cat(enc.encode("WMR1"), Uint8Array.of(VERSION), nP, enc.encode(R.id)));
-  const m2 = await next(10000);
-  if (!m2 || m2.length !== 48) { try { ws.close(); } catch {} return null; }
+  port.out(cat(enc.encode("WMR1"), Uint8Array.of(VERSION), nP, enc.encode(R.id)));
+  const m2 = await port.next(10000);
+  if (!m2 || m2.length !== 48) { port.shut(); return null; }
   const nA = m2.slice(0, 16);
-  if (!eq(m2.slice(16), await hmac(key, enc.encode("wm-b-relay-agent"), nP, nA))) { try { ws.close(); } catch {} return null; }
-  ws.send(await hmac(key, enc.encode("wm-b-relay-page"), nP, nA));
+  if (!eq(m2.slice(16), await hmac(key, enc.encode("wm-b-relay-agent"), nP, nA))) { port.shut(); return null; }
+  port.out(await hmac(key, enc.encode("wm-b-relay-page"), nP, nA));
   const sk = await aesKey(await hmac(key, enc.encode("wm-b-relay-p2a"), nP, nA), "encrypt");
   const rk = await aesKey(await hmac(key, enc.encode("wm-b-relay-a2p"), nP, nA), "decrypt");
   let sctr = 0, rctr = 0, sq = Promise.resolve(), rq = Promise.resolve();
   const d = {
-    relay: true,
+    relay: true, // a boxed link: not WebRTC
+    kind,
     readyState: "open",
     bufferedAmount: 0,
     onmessage: null,
@@ -624,30 +652,83 @@ async function relayLink() {
       sq = sq.then(async () => {
         const box = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv: ctrNonce(n) }, sk, b));
         d.bufferedAmount -= b.length;
-        if (ws.readyState === 1) ws.send(box);
+        if (d.readyState === "open") port.out(box);
       }).catch(() => d.close());
     },
     close() {
       if (d.readyState === "closed") return;
       d.readyState = "closed";
-      try { ws.close(); } catch {}
+      port.shut();
       d.onclose?.();
     },
   };
   const dec = new TextDecoder();
-  const take = (box) => {
+  port.listen((box) => {
     const n = rctr++;
     rq = rq.then(async () => {
       const b = await crypto.subtle.decrypt({ name: "AES-GCM", iv: ctrNonce(n) }, rk, box);
       d.onmessage?.({ data: dec.decode(b) });
     }).catch(() => d.close()); // tampered or replayed: the link is over
-  };
-  inbox.splice(0).forEach(take);
-  ws.onmessage = (ev) => { if (typeof ev.data !== "string") take(new Uint8Array(ev.data)); };
-  ws.onclose = () => d.close();
-  // The relay closes a quiet socket: a ping now and then (answered by it).
-  const keep = setInterval(() => { if (ws.readyState === 1) ws.send("ping"); else clearInterval(keep); }, 25000);
+  }, () => d.close());
   return d;
+}
+
+// ---------- 5d. over Bluetooth, in the Android app (0.2) ----------
+// When no network and no relay reach the Agent, the app opens an RFCOMM
+// stream to the laptop (paired once in Android's settings) and the page runs
+// the same handshake and boxes over it. A browser cannot; the app can.
+const BT = window.WaymarkAndroid && typeof window.WaymarkAndroid.btOpen === "function" ? window.WaymarkAndroid : null;
+const btPorts = new Map();
+window.wmBT = (id, ev, data) => {
+  const p = btPorts.get(id);
+  if (!p) return;
+  if (ev === "open") p.opened?.(true);
+  else if (ev === "data") p.take(unb64(data));
+  else if (ev === "close") { btPorts.delete(id); p.opened?.(false); p.end(); }
+};
+
+async function btLink() {
+  if (!BT || !R?.bt) return null;
+  let ok = false;
+  try { ok = BT.btSupported(); } catch {}
+  if (!ok) return null;
+  const id = BT.btOpen(R.bt);
+  if (!id) return null;
+  const port = msgPort();
+  btPorts.set(id, port);
+  port.out = (b) => { try { BT.btSend(id, b64(b)); } catch {} };
+  port.shut = () => { btPorts.delete(id); try { BT.btClose(id); } catch {} };
+  const opened = await Promise.race([new Promise((res) => (port.opened = res)), sleep(20000).then(() => false)]);
+  port.opened = null;
+  if (!opened) { port.shut(); return null; }
+  return boxLink(port, "bluetooth");
+}
+
+// btLoop tries Bluetooth while the page is coming back, after the network
+// and the relay had their chance: it is the slowest way, and the last.
+async function btLoop() {
+  if (!BT || !R?.bt) return;
+  await sleep(10000);
+  while (phase === "live" && linking) {
+    const d = await btLink().catch(() => null);
+    if (d && phase === "live" && linking) {
+      takeBoxed(d);
+      return;
+    }
+    if (d) d.close();
+    await sleep(10000);
+  }
+}
+
+// takeBoxed moves the page onto a relay or Bluetooth link.
+function takeBoxed(d) {
+  kick?.();
+  closePC();
+  dc = d;
+  wire({}, d, []);
+  path = d.kind;
+  linkUp();
+  upgradeLoop(d);
 }
 
 // relayLoop tries the relay while the page is coming back, every few
@@ -658,13 +739,7 @@ async function relayLoop() {
   while (phase === "live" && linking) {
     const d = await relayLink().catch(() => null);
     if (d && phase === "live" && linking) {
-      kick?.();
-      closePC();
-      dc = d;
-      wire({}, d, []);
-      path = "relay";
-      linkUp();
-      upgradeLoop(d);
+      takeBoxed(d);
       return;
     }
     if (d) d.close();
