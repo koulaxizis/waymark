@@ -164,3 +164,64 @@ export async function updatePreview(s, visible) {
   // Draw the one after next ahead of time, so Next shows it at once.
   if (next && (!s.slides || next < s.slides)) get(next + 1);
 }
+
+// ---- Screen view (0.2) ----
+//
+// The Controller asks for one picture, shows it, waits for the rest of the
+// frame time and asks again, only while the Screen tab is open and the page
+// is visible. The Agent names who is watching and can turn it off.
+
+let shotFn = null;       // ({display, width}) => Promise<screen | {code, err}>
+let errFn = (r) => r.code;
+let screenOn = false, screenLoop = 0, display = 0;
+
+export function initScreen(shot, errText) {
+  shotFn = shot;
+  if (errText) errFn = errText;
+  $("scrFps").value = store.get("scrFps") || "3";
+  $("scrFps").onchange = () => store.set("scrFps", $("scrFps").value);
+  $("scrDisplay").onchange = () => (display = parseInt($("scrDisplay").value, 10) || 0);
+  document.addEventListener("visibilitychange", () => screenOn && !document.hidden && startScreen());
+}
+
+// The Screen tab opened (true) or closed (false), or the Agent changed.
+export function showScreen(on) {
+  screenOn = on;
+  if (on) startScreen();
+  else screenLoop++;
+}
+
+async function startScreen() {
+  const me = ++screenLoop;
+  const img = $("scrImg");
+  while (screenOn && me === screenLoop && !document.hidden) {
+    const t0 = performance.now();
+    const width = Math.min(1600, Math.round((img.parentElement.clientWidth || 800) * (window.devicePixelRatio || 1)));
+    const r = await shotFn({ display, width });
+    if (me !== screenLoop) return;
+    if (r && r.code === "BUSY") { await new Promise((res) => setTimeout(res, 300)); continue; }
+    if (!r || r.code) {
+      $("scrMsg").textContent = r && r.code === "UNSUPPORTED" ? T("screenUnsupported") : errFn(r || { code: "LINK" });
+      $("scrMsg").hidden = false;
+      if (r && (r.code === "SCREEN_OFF" || r.code === "UNSUPPORTED" || r.code === "NOT_ALLOWED")) {
+        await new Promise((res) => setTimeout(res, 3000));
+      } else {
+        await new Promise((res) => setTimeout(res, 1000));
+      }
+      continue;
+    }
+    $("scrMsg").hidden = true;
+    img.src = `data:${r.mime || "image/jpeg"};base64,${r.image}`;
+    img.hidden = false;
+    $("scrInfo").textContent = `${r.w}×${r.h}`;
+    const sel = $("scrDisplay");
+    if (r.displays > 1 && sel.options.length !== r.displays) {
+      sel.innerHTML = Array.from({ length: r.displays }, (_, i) => `<option value="${i}">${T("display", i + 1)}</option>`).join("");
+      sel.value = String(r.display);
+    }
+    sel.hidden = !(r.displays > 1);
+    const gap = 1000 / (parseInt($("scrFps").value, 10) || 3);
+    const wait = Math.max(200, gap - (performance.now() - t0));
+    await new Promise((res) => setTimeout(res, wait));
+  }
+}

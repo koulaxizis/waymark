@@ -63,7 +63,18 @@ type Agent struct {
 	lastAddrs string // this laptop's addresses at the last tick (ticker only)
 
 	drawing chan struct{} // slide previews being drawn, at most cap at once
+
+	// Screen viewing (0.2): the capture function, whether the presenter
+	// allows it, and when each Controller last took a picture.
+	capture  func(display, width int) (proto.Screen, error)
+	screenOn bool
+	shotAt   map[string]time.Time
+	shooting sync.Mutex // one capture at a time: the screen is the same for all
 }
+
+// WatchWindow is how long a Controller counts as watching after its last
+// picture.
+const WatchWindow = 3 * time.Second
 
 func addrList() string {
 	var b []byte
@@ -104,9 +115,71 @@ type peer struct {
 func New(name, version string, store *files.Store, pm *pres.Manager, ui UI) *Agent {
 	a := &Agent{Name: name, Version: version, store: store, pres: pm, ui: ui,
 		peers: map[string]*peer{}, lostAt: map[string]time.Time{}, wake: make(chan struct{}, 1),
-		drawing: make(chan struct{}, 4)}
+		drawing: make(chan struct{}, 4), screenOn: true, shotAt: map[string]time.Time{}}
 	go a.ticker()
 	return a
+}
+
+// SetCapture sets how the Agent takes a picture of the screen; without it
+// screen viewing is unsupported.
+func (a *Agent) SetCapture(f func(display, width int) (proto.Screen, error)) {
+	a.mu.Lock()
+	a.capture = f
+	a.mu.Unlock()
+}
+
+// AllowScreen turns screen viewing on or off for every Controller. Off
+// also ends the watching shown now.
+func (a *Agent) AllowScreen(on bool) {
+	a.mu.Lock()
+	a.screenOn = on
+	if !on {
+		a.shotAt = map[string]time.Time{}
+	}
+	a.mu.Unlock()
+	a.changed()
+}
+
+// ScreenAllowed reports the switch.
+func (a *Agent) ScreenAllowed() bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.screenOn
+}
+
+func (a *Agent) shot(p *peer, c Link, m proto.Msg) *proto.Msg {
+	var args proto.ScreenArgs
+	json.Unmarshal(m.Args, &args)
+	a.mu.Lock()
+	capture, on := a.capture, a.screenOn
+	last, seen := a.shotAt[p.info.ID]
+	a.mu.Unlock()
+	switch {
+	case capture == nil:
+		return fail(m, proto.ErrUnsupported, "this Agent cannot show its screen")
+	case !on:
+		return fail(m, proto.ErrScreenOff, "the presenter turned screen viewing off")
+	case seen && time.Since(last) < proto.ScreenMinGap*time.Millisecond:
+		return fail(m, proto.ErrBusy, "at most 5 pictures a second")
+	}
+	a.mu.Lock()
+	a.shotAt[p.info.ID] = time.Now()
+	a.mu.Unlock()
+	if !seen || time.Since(last) > WatchWindow {
+		a.ui.Log("%s is watching the screen", p.info.Name)
+		a.changed()
+	}
+	go func() {
+		a.shooting.Lock()
+		s, err := capture(args.Display, args.Width)
+		a.shooting.Unlock()
+		if err != nil {
+			c.Send(fail(m, proto.ErrIO, err.Error()))
+			return
+		}
+		c.Send(ok(m, s))
+	}()
+	return nil
 }
 
 // Store and Pres expose the parts the UI shows.
@@ -527,6 +600,8 @@ func (a *Agent) handle(p *peer, c Link, m proto.Msg) *proto.Msg {
 		a.mu.Unlock()
 		a.changed()
 		return ok(m, nil)
+	case proto.CmdScreenShot:
+		return a.shot(p, c, m)
 	case proto.CmdSlidePreview:
 		var args proto.SlideArgs
 		json.Unmarshal(m.Args, &args)
@@ -787,6 +862,17 @@ func (a *Agent) State() proto.State {
 		hi := h.info
 		s.Holder = &hi
 	}
+	for id, t := range a.shotAt {
+		p := a.peers[id]
+		if p == nil || time.Since(t) > time.Minute {
+			delete(a.shotAt, id)
+			continue
+		}
+		if p.conn != nil && time.Since(t) < WatchWindow {
+			s.Watching = append(s.Watching, p.info)
+		}
+	}
+	sort.Slice(s.Watching, func(i, j int) bool { return s.Watching[i].Name < s.Watching[j].Name })
 	return s
 }
 

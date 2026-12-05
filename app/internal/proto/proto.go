@@ -54,6 +54,10 @@ const (
 	// CmdSlidePreview asks for a slide's picture and speaker notes (0.1.2):
 	// the Controller shows the next slide and the notes of this one.
 	CmdSlidePreview = "slide.preview"
+	// CmdScreenShot asks for one picture of the Agent's screen (0.2): the
+	// Controller asks again after each answer, 2 to 5 times a second, while
+	// its Screen tab is open. The Agent shows who is watching.
+	CmdScreenShot = "screen.shot"
 )
 
 // Error codes. The Controller shows each one as a sentence and what to do.
@@ -73,6 +77,7 @@ const (
 	ErrUnknown      = "UNKNOWN_COMMAND"
 	ErrIO           = "IO"
 	ErrVersion      = "VERSION"
+	ErrScreenOff    = "SCREEN_OFF" // the presenter turned screen viewing off
 )
 
 // Msg is the single envelope for everything on the channel.
@@ -128,7 +133,7 @@ func Allowed(r Role, cmd string) bool {
 	case CmdPing, CmdStateGet, CmdFileList, CmdFileOffer, CmdFileChunk, CmdFileDone,
 		CmdFileGet, CmdFileMkdir, CmdFileRename, CmdFileDelete:
 		return r.Valid() // the secretariat may not rename or delete a file in use; the Agent checks that
-	case CmdControlTake, CmdControlFree, CmdSlidePreview:
+	case CmdControlTake, CmdControlFree, CmdSlidePreview, CmdScreenShot:
 		return r == RoleOperator || r == RoleSupervisor
 	}
 	if IsPres(cmd) {
@@ -191,7 +196,9 @@ type State struct {
 	// Waiting are Controllers whose link is lost and that are coming back.
 	// A browser among them may show a code to type on the Agent.
 	Waiting []Peer `json:"waiting,omitempty"`
-	Folder  string `json:"folder"` // display name of the Agent folder
+	// Watching are Controllers that look at this screen now (0.2).
+	Watching []Peer `json:"watching,omitempty"`
+	Folder   string `json:"folder"` // display name of the Agent folder
 }
 
 // Entry is one file or folder in a listing. Path is relative to the Agent
@@ -288,6 +295,28 @@ type Preview struct {
 	Mime  string `json:"mime,omitempty"`
 	Notes string `json:"notes,omitempty"`
 }
+
+// ScreenArgs asks for one display, from 0, at most Width pixels wide.
+type ScreenArgs struct {
+	Display int `json:"display,omitempty"`
+	Width   int `json:"width,omitempty"`
+}
+
+// Screen is one picture of an Agent display.
+type Screen struct {
+	Image    []byte `json:"image"` // JPEG, base64 in JSON
+	Mime     string `json:"mime"`
+	W        int    `json:"w"`
+	H        int    `json:"h"`
+	Display  int    `json:"display"`
+	Displays int    `json:"displays"`
+}
+
+// Screen sizes the Agent sends: the Controller may ask for less.
+const (
+	ScreenMaxWidth = 1600
+	ScreenMinGap   = 190 // ms between two pictures for one Controller: 5 fps at most
+)
 
 // PreviewWidth is the width in pixels of a preview picture.
 const PreviewWidth = 480

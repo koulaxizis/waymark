@@ -323,3 +323,43 @@ func TestDisconnectAll(t *testing.T) {
 	t.Fatalf("controller still lists %v", c.Agents())
 	_ = id
 }
+
+func TestScreen(t *testing.T) {
+	a, c, _, id, _ := setup(t, proto.RoleOperator, "")
+	if _, err := c.Call(id, proto.CmdScreenShot, proto.ScreenArgs{Width: 800}); codeOf(err) != proto.ErrUnsupported {
+		t.Fatalf("no capture: %v", err)
+	}
+	a.SetCapture(func(display, width int) (proto.Screen, error) {
+		return proto.Screen{Image: []byte("jpeg"), Mime: "image/jpeg", W: width, H: width * 9 / 16, Displays: 1}, nil
+	})
+	raw, err := c.Call(id, proto.CmdScreenShot, proto.ScreenArgs{Width: 800})
+	var s proto.Screen
+	json.Unmarshal(raw, &s)
+	if err != nil || s.W != 800 || string(s.Image) != "jpeg" {
+		t.Fatalf("shot %+v %v", s, err)
+	}
+	// The Agent shows who is watching.
+	if st := a.State(); len(st.Watching) != 1 || st.Watching[0].ID != id {
+		t.Fatalf("watching %+v", st.Watching)
+	}
+	// No more than 5 pictures a second.
+	if _, err := c.Call(id, proto.CmdScreenShot, nil); codeOf(err) != proto.ErrBusy {
+		t.Fatalf("second picture at once: %v", err)
+	}
+	// The presenter turns it off.
+	a.AllowScreen(false)
+	time.Sleep(250 * time.Millisecond)
+	if _, err := c.Call(id, proto.CmdScreenShot, nil); codeOf(err) != proto.ErrScreenOff {
+		t.Fatalf("screen off: %v", err)
+	}
+	if st := a.State(); len(st.Watching) != 0 {
+		t.Fatalf("still watching after off: %+v", st.Watching)
+	}
+}
+
+func TestSecretariatNoScreen(t *testing.T) {
+	_, c, _, id, _ := setup(t, proto.RoleSecretariat, "")
+	if _, err := c.Call(id, proto.CmdScreenShot, nil); codeOf(err) != proto.ErrNotAllowed {
+		t.Fatalf("secretariat saw the screen: %v", err)
+	}
+}

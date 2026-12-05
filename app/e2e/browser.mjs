@@ -70,6 +70,12 @@ try {
   await page.waitForFunction(() => document.getElementById("tClock").textContent !== "20:00", null, { timeout: 5000 });
   const timer = await page.textContent("#tClock");
   await shot("5-pres");
+  // The Agent's screen, as snapshots (0.2).
+  await page.click("#tabScreen");
+  await page.waitForFunction(() => !document.getElementById("scrImg").hidden && document.getElementById("scrInfo").textContent, null, { timeout: 10000 });
+  const screen = await page.textContent("#scrInfo");
+  await shot("5b-screen");
+  await page.click("#tabPres");
   // A reload drops the link; the page comes back by itself with the key it
   // kept, no QR, and the presenter still holds the control.
   await page.reload();
@@ -103,7 +109,7 @@ try {
     relayNotes = await page.textContent("#pvNotes");
     await shot("7-relay");
   }
-  log(JSON.stringify({ SAS: sas, Slide: slide, Resumed: resumed, Relayed: relayed, Notes: notes, RelayNotes: relayNotes, Timer: timer }));
+  log(JSON.stringify({ SAS: sas, Slide: slide, Resumed: resumed, Relayed: relayed, Notes: notes, RelayNotes: relayNotes, Timer: timer, Screen: screen }));
 } finally {
   await browser.close();
 }
