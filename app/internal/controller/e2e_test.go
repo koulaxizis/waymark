@@ -363,3 +363,38 @@ func TestSecretariatNoScreen(t *testing.T) {
 		t.Fatalf("secretariat saw the screen: %v", err)
 	}
 }
+
+func TestNewerVersion(t *testing.T) {
+	_, c, _, id, _ := setup(t, proto.RoleOperator, "")
+	src := filepath.Join(t.TempDir(), "talk.pptx")
+	os.WriteFile(src, []byte("v1"), 0o644)
+	first, err := c.Upload(id, src, "talk.pptx")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Take(id); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Call(id, proto.CmdPresOpen, proto.OpenArgs{Path: first}); err != nil {
+		t.Fatal(err)
+	}
+	// The secretariat sends a corrected copy under the same name.
+	time.Sleep(1100 * time.Millisecond) // a newer modification time
+	os.WriteFile(src, []byte("v2"), 0o644)
+	second, err := c.Upload(id, src, "talk.pptx")
+	if err != nil || second != "talk (2).pptx" {
+		t.Fatalf("second %q %v", second, err)
+	}
+	raw, _ := c.Call(id, proto.CmdStateGet, nil)
+	var st proto.State
+	json.Unmarshal(raw, &st)
+	if st.File != "talk.pptx" || st.FileNewer != "talk (2).pptx" {
+		t.Fatalf("state file %q newer %q", st.File, st.FileNewer)
+	}
+	raw, _ = c.Call(id, proto.CmdFileList, nil)
+	var l []proto.Entry
+	json.Unmarshal(raw, &l)
+	if len(l) != 2 || l[1].Path != "talk.pptx" || l[1].Newer != "talk (2).pptx" || !l[0].Latest {
+		t.Fatalf("list %+v", l)
+	}
+}

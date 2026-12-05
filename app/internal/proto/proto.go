@@ -188,11 +188,13 @@ type State struct {
 	App     string `json:"app,omitempty"`  // powerpoint, impress, viewer, ...
 	File    string `json:"file,omitempty"` // path inside the Agent folder
 	FileSHA string `json:"fileSha,omitempty"`
-	Slide   int    `json:"slide"`  // 0 = unknown
-	Slides  int    `json:"slides"` // 0 = unknown
-	Status  string `json:"status"`
-	Holder  *Peer  `json:"holder,omitempty"`
-	Peers   []Peer `json:"peers"`
+	// FileNewer is a newer version of the open file that arrived since (Β4).
+	FileNewer string `json:"fileNewer,omitempty"`
+	Slide     int    `json:"slide"`  // 0 = unknown
+	Slides    int    `json:"slides"` // 0 = unknown
+	Status    string `json:"status"`
+	Holder    *Peer  `json:"holder,omitempty"`
+	Peers     []Peer `json:"peers"`
 	// Waiting are Controllers whose link is lost and that are coming back.
 	// A browser among them may show a code to type on the Agent.
 	Waiting []Peer `json:"waiting,omitempty"`
@@ -209,6 +211,12 @@ type Entry struct {
 	Size  int64  `json:"size,omitempty"`
 	MTime int64  `json:"mtime"`          // Unix seconds
 	Open  bool   `json:"open,omitempty"` // the presentation in use
+	// Versions (Proposal 15, Β4): a file sent again under the same name is
+	// kept as "name (2).ext", "name (3).ext"... Newer names the newest of
+	// them on every older one; Latest marks the newest when there are
+	// several.
+	Newer  string `json:"newer,omitempty"`
+	Latest bool   `json:"latest,omitempty"`
 }
 
 // Arguments of the commands that take any.

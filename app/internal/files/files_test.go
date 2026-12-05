@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/koulaxizis/waymark/app/internal/proto"
 )
@@ -134,5 +135,39 @@ func TestSymlinkEscape(t *testing.T) {
 	}
 	if _, err := s.Offer(proto.OfferArgs{Path: "link/x.pdf", Size: 1, SHA256: sum([]byte("a"))}); err == nil {
 		t.Fatal("wrote through a link out of the folder")
+	}
+}
+
+func TestVersions(t *testing.T) {
+	s := newStore(t)
+	dir := filepath.Join(s.Root(), "Αίθουσα Α")
+	os.MkdirAll(dir, 0o755)
+	old := time.Now().Add(-time.Hour)
+	for i, n := range []string{"talk.pptx", "talk (2).pptx", "talk (3).pptx", "other.pdf", "notes (2).txt"} {
+		p := filepath.Join(dir, n)
+		os.WriteFile(p, []byte("x"), 0o644)
+		os.Chtimes(p, old.Add(time.Duration(i)*time.Minute), old.Add(time.Duration(i)*time.Minute))
+	}
+	l, err := s.List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	by := map[string]proto.Entry{}
+	for _, e := range l {
+		by[e.Path] = e
+	}
+	if !by["Αίθουσα Α/talk (3).pptx"].Latest || by["Αίθουσα Α/talk (3).pptx"].Newer != "" {
+		t.Fatalf("newest %+v", by["Αίθουσα Α/talk (3).pptx"])
+	}
+	for _, p := range []string{"Αίθουσα Α/talk.pptx", "Αίθουσα Α/talk (2).pptx"} {
+		if by[p].Newer != "Αίθουσα Α/talk (3).pptx" || by[p].Latest {
+			t.Fatalf("%s: %+v", p, by[p])
+		}
+	}
+	// A single file, or "(2)" without its first version, is no version set.
+	for _, p := range []string{"Αίθουσα Α/other.pdf", "Αίθουσα Α/notes (2).txt"} {
+		if by[p].Newer != "" || by[p].Latest {
+			t.Fatalf("%s: %+v", p, by[p])
+		}
 	}
 }

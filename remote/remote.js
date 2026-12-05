@@ -784,6 +784,10 @@ function renderLive() {
   $("cFile").textContent = s.file ? s.file : T("noFile");
   $("cStatus").innerHTML = statusBadge(s.status) + (s.app ? ` · ${esc(T("app_" + s.app))}` : "");
   $("cSlide").textContent = slideText(s);
+  // A newer version of the open file arrived (Β4): one tap opens it.
+  $("cNewer").hidden = !s.fileNewer;
+  $("cNewerName").textContent = s.fileNewer ? s.fileNewer.split("/").pop() : "";
+  $("bOpenNewer").disabled = !holder;
   document.querySelectorAll("#panePres .pad button").forEach((b) => (b.disabled = !holder));
   $("bBlack").textContent = s.status === "black" ? T("unblack") : T("black");
   updatePreview(s, canPres);
@@ -845,6 +849,7 @@ function wireLive() {
     const r = await call("slide.preview", { slide: n }, 20000);
     return r.t === "ok" ? r.data : { code: r.code };
   });
+  $("bOpenNewer").onclick = async () => agent.state?.fileNewer && handle(await call("pres.open", { path: agent.state.fileNewer }));
   $("bPrev").onclick = cmd("pres.prev");
   $("bNext").onclick = cmd("pres.next");
   $("bStart").onclick = cmd("pres.start");
@@ -930,8 +935,8 @@ function renderFiles() {
   const rows = inDir.map((e) => {
     const name = e.path.split("/").pop();
     const openable = /\.(pptx|ppt|key|odp|pdf)$/i.test(name);
-    return `<tr data-path="${esc(e.path)}" data-dir="${e.dir ? 1 : 0}">
-      <td><span class="fname">${e.dir ? ICON_DIR : ICON_FILE}<span>${e.dir ? `<a href="#" data-act="cd">${esc(name)}</a>` : esc(name)}</span>${e.open ? `<span class="open-tag">${esc(T("inUse"))}</span>` : ""}</span></td>
+    return `<tr data-path="${esc(e.path)}" data-dir="${e.dir ? 1 : 0}"${e.newer ? ' class="older"' : ""}>
+      <td><span class="fname">${e.dir ? ICON_DIR : ICON_FILE}<span>${e.dir ? `<a href="#" data-act="cd">${esc(name)}</a>` : esc(name)}</span>${e.open ? `<span class="open-tag">${esc(T("inUse"))}</span>` : ""}${e.latest ? `<span class="ver new">${esc(T("verNew"))}</span>` : ""}${e.newer ? `<span class="ver old">${esc(T("verOld"))}</span>` : ""}</span></td>
       <td class="small muted num">${e.dir ? "" : fmtSize(e.size)}</td>
       <td class="small muted num">${new Date(e.mtime * 1000).toLocaleString(locale, { hour12: false, dateStyle: "short", timeStyle: "short" })}</td>
       <td class="act">
