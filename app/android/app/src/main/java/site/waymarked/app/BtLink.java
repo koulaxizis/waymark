@@ -63,17 +63,13 @@ final class BtLink {
         if (ch < 1 || ch > 30) return 0;
         final int me = ++id;
         final BluetoothDevice dev = a.getRemoteDevice(p[0].toUpperCase());
-        new Thread(() -> run(me, a, dev, ch), "waymark-bt").start();
+        new Thread(() -> run(me, dev, ch), "waymark-bt").start();
         return me;
     }
 
-    private void run(int me, BluetoothAdapter a, BluetoothDevice dev, int ch) {
+    private void run(int me, BluetoothDevice dev, int ch) {
         BluetoothSocket s = null;
         try {
-            try {
-                a.cancelDiscovery(); // discovery slows a connect down a lot
-            } catch (SecurityException ignored) {
-            }
             s = socketFor(dev, ch);
             s.connect();
             synchronized (this) {
