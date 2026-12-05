@@ -2,6 +2,10 @@
 
 All notable changes to Waymark Remote. Versions follow `MAJOR.MINOR.PATCH`.
 
+## 0.2.0 (unreleased)
+
+- Screen view (Proposal 15, wave 0.2): operators and supervisors get a Screen tab that shows the Agent's screen as snapshots, 2, 3 or 5 a second (JPEG, up to 1600 px, scaled to the window), with a choice of display when there are several. It asks only while the tab is open and the page is in view. The Agent names whoever is watching in a banner with a Stop button, and a switch ("Connected operators may see my screen", on by default, kept in the settings) turns it off. Windows needs no admin rights; macOS asks once for Screen Recording; Linux needs an X11 session. New command `screen.shot`, at most 5 pictures a second for each Controller; new error `SCREEN_OFF`. The secretariat cannot see the screen.
+
 ## 0.1.2 (unreleased)
 
 - The phone over the relay (planned in 0.1.1): the phone page and the Android app take a relay address and access key in the setup step, and tell the Agent. When the phone and the computer share no network, the page joins the Agent's room on the relay and the two run their own encrypted channel over it (AES-256-GCM, keys from the pairing's resume key and fresh nonces from both sides), so the relay sees only ciphertext and a replayed or reordered message ends the link. The Agent keeps the relay in memory only. While on the relay, the page tries the direct way every 20 s and moves back to it when it answers. The top bar shows "over relay (internet)".

@@ -39,6 +39,8 @@ type Config struct {
 	// when they share no network (0.1.1). Off when RelayURL is empty.
 	RelayURL string `json:"relayUrl"`
 	RelayKey string `json:"relayKey"`
+	// ScreenOff: the presenter does not let Controllers see this screen (0.2).
+	ScreenOff bool `json:"screenOff"`
 }
 
 // App is bound to the frontend: every exported method is callable from JS.

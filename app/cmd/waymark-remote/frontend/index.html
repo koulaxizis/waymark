@@ -54,6 +54,12 @@
 <main id="agentView" hidden>
   <div class="grid">
     <div class="stack">
+      <div class="card watch" id="watchBanner" role="status" hidden>
+        <div class="row" style="justify-content:space-between">
+          <span><b data-i18n="watchTitle"></b> <span id="watchWho"></span></span>
+          <button id="btnWatchStop" class="btn small" data-i18n="watchStop"></button>
+        </div>
+      </div>
       <div class="card" id="pairCard">
         <h2 data-i18n="connect"></h2>
         <p class="small muted" data-i18n="connectLead"></p>
@@ -89,6 +95,7 @@
       <div class="card">
         <h2 data-i18n="connected"></h2>
         <div id="peerList" class="stack small"></div>
+        <label class="small" style="margin-top:12px;display:flex;gap:8px;align-items:flex-start"><input type="checkbox" id="allowScreen" style="margin-top:2px"><span data-i18n="allowScreen"></span></label>
       </div>
       <div class="card">
         <h2 data-i18n="folder"></h2>
@@ -161,6 +168,7 @@
         <div class="tabs" role="tablist">
           <button role="tab" id="tabPres" aria-selected="true" data-i18n="tabPres"></button>
           <button role="tab" id="tabFiles" aria-selected="false" data-i18n="tabFiles"></button>
+          <button role="tab" id="tabScreen" aria-selected="false" data-i18n="tabScreen"></button>
         </div>
         <section id="panePres">
           <div class="row" style="justify-content:space-between;margin-bottom:12px">
@@ -198,6 +206,16 @@
           </div>
           <p class="small muted" data-i18n="keysHint" style="margin-top:12px"></p>
           <div id="cmdMsg" class="msg err" hidden></div>
+        </section>
+        <section id="paneScreen" hidden>
+          <div class="toolbar">
+            <label class="small muted"><span data-i18n="fps"></span> <select id="scrFps"><option value="2">2</option><option value="3">3</option><option value="5">5</option></select></label>
+            <select id="scrDisplay" hidden></select>
+            <span id="scrInfo" class="small muted num"></span>
+          </div>
+          <div class="screen"><img id="scrImg" alt="" hidden></div>
+          <div id="scrMsg" class="msg err" hidden></div>
+          <p class="small muted" data-i18n="screenNote" style="margin-top:8px"></p>
         </section>
         <section id="paneFiles" hidden>
           <div class="toolbar">

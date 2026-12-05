@@ -133,6 +133,9 @@ func TestBrowserController(t *testing.T) {
 	}})
 	u := &ui{t: t}
 	ag := agent.New("Test laptop", "0.1.0-test", store, pm, u)
+	ag.SetCapture(func(display, width int) (proto.Screen, error) {
+		return proto.Screen{Image: onePixel, Mime: "image/png", W: 1280, H: 720, Displays: 1}, nil
+	})
 	defer ag.Close()
 
 	inv, err := rtc.NewInvite(ag.Name)
@@ -191,7 +194,7 @@ func TestBrowserController(t *testing.T) {
 	}
 	var res struct {
 		SAS, Slide, Resumed, Relayed, DownloadSHA string
-		Notes, RelayNotes, Timer                  string
+		Notes, RelayNotes, Timer, Screen          string
 	}
 	lines := strings.Split(strings.TrimSpace(stdout.String()), "\n")
 	if err := json.Unmarshal([]byte(lines[len(lines)-1]), &res); err != nil {
@@ -214,6 +217,9 @@ func TestBrowserController(t *testing.T) {
 	}
 	if res.Timer == "" || res.Timer == "20:00" {
 		t.Errorf("talk timer did not run: %q", res.Timer)
+	}
+	if res.Screen != "1280×720" {
+		t.Errorf("screen view: %q", res.Screen)
 	}
 	if res.Relayed != "4 / 5" {
 		t.Errorf("slide over the relay: %q (the page did not come back over it)", res.Relayed)

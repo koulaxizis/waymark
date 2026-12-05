@@ -179,6 +179,7 @@
       <div class="tabs" role="tablist">
         <button role="tab" id="tabPres" type="button" aria-selected="true" data-i18n="tabPres"></button>
         <button role="tab" id="tabFiles" type="button" aria-selected="false" data-i18n="tabFiles"></button>
+        <button role="tab" id="tabScreen" type="button" aria-selected="false" data-i18n="tabScreen"></button>
       </div>
       <section id="panePres">
         <div class="row" style="justify-content:space-between;margin-bottom:12px">
@@ -215,6 +216,16 @@
             <div class="notes"><div class="small muted" data-i18n="notes"></div><div id="pvNotes"></div></div>
           </div>
         </div>
+      </section>
+      <section id="paneScreen" hidden>
+        <div class="toolbar">
+          <label class="small muted"><span data-i18n="fps"></span> <select id="scrFps"><option value="2">2</option><option value="3">3</option><option value="5">5</option></select></label>
+          <select id="scrDisplay" hidden></select>
+          <span id="scrInfo" class="small muted num"></span>
+        </div>
+        <div class="screen"><img id="scrImg" alt="" hidden></div>
+        <div id="scrMsg" class="msg err" hidden></div>
+        <p class="small muted" data-i18n="screenNote" style="margin-top:8px"></p>
       </section>
       <section id="paneFiles" hidden>
         <div class="toolbar">

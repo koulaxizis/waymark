@@ -18,6 +18,7 @@ import (
 	"github.com/koulaxizis/waymark/app/internal/files"
 	"github.com/koulaxizis/waymark/app/internal/pres"
 	"github.com/koulaxizis/waymark/app/internal/proto"
+	"github.com/koulaxizis/waymark/app/internal/screen"
 )
 
 func (a *App) agentFolder() string {
@@ -50,6 +51,10 @@ func (a *App) startAgent() error {
 		pres.SystemViewer())
 	pm := pres.NewManager(openers...)
 	ag := agent.New(name, Version, store, pm, &agentUI{app: a})
+	ag.SetCapture(screen.Capture)
+	a.mu.Lock()
+	ag.AllowScreen(!a.cfg.ScreenOff)
+	a.mu.Unlock()
 	a.mu.Lock()
 	a.agent, a.viewer = ag, v
 	a.prompt = make(chan promptAnswer, 1)
@@ -133,6 +138,29 @@ func (a *App) AgentDisconnectAll() {
 	if ag, err := a.getAgent(); err == nil {
 		ag.DisconnectAll()
 	}
+}
+
+// AgentAllowScreen turns screen viewing on or off and keeps the choice.
+func (a *App) AgentAllowScreen(on bool) {
+	a.mu.Lock()
+	a.cfg.ScreenOff = !on
+	a.save()
+	a.mu.Unlock()
+	if ag, err := a.getAgent(); err == nil {
+		ag.AllowScreen(on)
+		if on {
+			a.logf("screen viewing allowed")
+		} else {
+			a.logf("screen viewing turned off")
+		}
+	}
+}
+
+// AgentScreenAllowed reports the switch for the window.
+func (a *App) AgentScreenAllowed() bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return !a.cfg.ScreenOff
 }
 
 // AgentDisconnect closes one connection.

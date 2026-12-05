@@ -2,7 +2,7 @@
 // Wails bindings (window.go.main.App) and events (window.runtime).
 import { T, setLang, lang, applyI18n, errText } from "./i18n.js";
 import * as viewer from "./viewer.js";
-import { initTimer, redrawTimer, initPreview, updatePreview } from "./stage.js";
+import { initTimer, redrawTimer, initPreview, updatePreview, initScreen, showScreen } from "./stage.js";
 
 const go = () => window.go.main.App;
 const on = (name, fn) => window.runtime.EventsOn(name, fn);
@@ -171,6 +171,9 @@ function initAgent() {
   on("agent:prompt", showPrompt);
   on("agent:prompt-done", () => $("promptDlg").open && $("promptDlg").close());
   on("agent:state", (s) => { aState = s; renderAgentState(); });
+  go().AgentScreenAllowed().then((on) => ($("allowScreen").checked = on));
+  $("allowScreen").onchange = () => go().AgentAllowScreen($("allowScreen").checked);
+  $("btnWatchStop").onclick = () => { $("allowScreen").checked = false; go().AgentAllowScreen(false); };
   on("agent:event", (e) => { if (e.kind === "file.new") loadAgentFiles(); });
   $("btnAccept").onclick = () => { go().AgentAnswer(true, $("promptRole").value); $("promptDlg").close(); };
   $("btnReject").onclick = () => { go().AgentAnswer(false, ""); $("promptDlg").close(); };
@@ -339,6 +342,10 @@ function renderAgentState() {
   $("aApp").textContent = s.app ? T("app_" + s.app) : "";
   $("aSlide").textContent = slideText(s);
   $("aStatus").innerHTML = statusBadge(s.status);
+  // Whoever looks at this screen is named here, with a way to stop it (0.2).
+  const watching = s.watching || [];
+  $("watchBanner").hidden = !watching.length;
+  $("watchWho").textContent = watching.map((p) => p.name).join(", ");
 }
 
 function slideText(s) {
@@ -429,6 +436,12 @@ function initController() {
   $("btnRelease").onclick = async () => { const r = await go().CtrlCall(selected, "control.release", null); handle(r); };
   $("tabPres").onclick = () => tab("pres");
   $("tabFiles").onclick = () => { tab("files"); loadFiles(); };
+  $("tabScreen").onclick = () => tab("screen");
+  initScreen(async (a) => {
+    if (!selected) return { code: "LINK" };
+    const r = await go().CtrlCall(selected, "screen.shot", a);
+    return r && r.code ? { code: r.code, err: r.err } : r.data;
+  }, (r) => errText(r.code, r.err));
   const cmd = (c, args) => async () => handle(await go().CtrlCall(selected, c, args ?? null));
   $("bPrev").onclick = cmd("pres.prev");
   $("bNext").onclick = cmd("pres.next");
@@ -540,6 +553,7 @@ function renderPanel() {
   $("btnTake").hidden = !canPres || a.holder;
   $("btnRelease").hidden = !canPres || !a.holder;
   $("tabPres").hidden = !canPres;
+  $("tabScreen").hidden = !canPres;
   if (!canPres && $("paneFiles").hidden) tab("files");
   $("cFile").textContent = s.file ? s.file : T("noFile");
   $("cStatus").innerHTML = statusBadge(s.status) + (s.app ? ` · ${esc(T("app_" + s.app))}` : "");
@@ -552,8 +566,11 @@ function renderPanel() {
 function tab(which) {
   $("tabPres").setAttribute("aria-selected", which === "pres");
   $("tabFiles").setAttribute("aria-selected", which === "files");
+  $("tabScreen").setAttribute("aria-selected", which === "screen");
   $("panePres").hidden = which !== "pres";
   $("paneFiles").hidden = which !== "files";
+  $("paneScreen").hidden = which !== "screen";
+  showScreen(which === "screen");
 }
 
 function cmdMsg(text) {

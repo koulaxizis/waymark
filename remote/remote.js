@@ -10,7 +10,7 @@
 // reload, a new address) comes back without a new QR (Proposal 13).
 import { T, setLang, lang, applyI18n, errText } from "./i18n.js";
 import { Sha256 } from "./sha256.js";
-import { initTimer, redrawTimer, initPreview, updatePreview } from "./stage.js";
+import { initTimer, redrawTimer, initPreview, updatePreview, initScreen, showScreen } from "./stage.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -779,6 +779,7 @@ function renderLive() {
   $("btnTake").hidden = !canPres || holder;
   $("btnRelease").hidden = !canPres || !holder;
   $("tabPres").hidden = !canPres;
+  $("tabScreen").hidden = !canPres;
   if (!canPres && $("paneFiles").hidden) tab("files");
   $("cFile").textContent = s.file ? s.file : T("noFile");
   $("cStatus").innerHTML = statusBadge(s.status) + (s.app ? ` · ${esc(T("app_" + s.app))}` : "");
@@ -793,8 +794,11 @@ function renderLive() {
 function tab(which) {
   $("tabPres").setAttribute("aria-selected", which === "pres");
   $("tabFiles").setAttribute("aria-selected", which === "files");
+  $("tabScreen").setAttribute("aria-selected", which === "screen");
   $("panePres").hidden = which !== "pres";
   $("paneFiles").hidden = which !== "files";
+  $("paneScreen").hidden = which !== "screen";
+  showScreen(which === "screen");
 }
 
 let cmdTimer = null;
@@ -829,6 +833,12 @@ function wireLive() {
   $("btnRelease").onclick = async () => { handle(await call("control.release")); };
   $("tabPres").onclick = () => tab("pres");
   $("tabFiles").onclick = () => { tab("files"); loadFiles(); };
+  $("tabScreen").onclick = () => tab("screen");
+  initScreen(async (a) => {
+    if (phase !== "live" || !dc) return { code: "LINK" };
+    const r = await call("screen.shot", a, 15000);
+    return r.t === "ok" ? r.data : { code: r.code, err: r.err };
+  }, errMsg);
   const cmd = (c, args) => async () => handle(await call(c, args));
   initTimer();
   initPreview(async (n) => {
