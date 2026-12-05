@@ -2,7 +2,7 @@
 // Wails bindings (window.go.main.App) and events (window.runtime).
 import { T, setLang, lang, applyI18n, errText } from "./i18n.js";
 import * as viewer from "./viewer.js";
-import { initTimer, redrawTimer, initPreview, updatePreview, initScreen, showScreen } from "./stage.js";
+import { initTimer, redrawTimer, initPreview, updatePreview, initScreen, showScreen, initCheck, runCheck, redrawCheck } from "./stage.js";
 
 const go = () => window.go.main.App;
 const on = (name, fn) => window.runtime.EventsOn(name, fn);
@@ -383,6 +383,7 @@ function fileRow(e, actions) {
   const openable = /\.(pptx|ppt|key|odp|pdf)$/i.test(name);
   const acts = !actions ? "" : `<td class="act">
       ${!e.dir && openable ? `<button class="btn ghost small" data-act="open" title="${esc(T("openPres"))}">${esc(T("openPres"))}</button>` : ""}
+      ${!e.dir && openable ? `<button class="btn ghost small" data-act="check" title="${esc(T("checkTitle"))}">${esc(T("checkBtn"))}</button>` : ""}
       <button class="btn ghost small" data-act="get" title="${esc(T("download"))}">↓</button>
       <button class="btn ghost small" data-act="ren" title="${esc(T("rename"))}">✎</button>
       <button class="btn ghost small" data-act="del" title="${esc(T("delete"))}">🗑</button></td>`;
@@ -404,6 +405,7 @@ function initController() {
     $("modeLabel").textContent = T("role_" + info.config.role) + " · " + (info.config.name || "");
     renderAgents();
     redrawTimer();
+    redrawCheck();
   };
   initTimer();
   initPreview(async (n) => {
@@ -443,6 +445,12 @@ function initController() {
     return r && r.code ? { code: r.code, err: r.err } : r.data;
   }, (r) => errText(r.code, r.err));
   const cmd = (c, args) => async () => handle(await go().CtrlCall(selected, c, args ?? null));
+  initCheck(async (c, args) => {
+    if (!selected) return { code: "LINK" };
+    const r = await go().CtrlCall(selected, c, args);
+    return r && r.code ? { code: r.code, err: r.err } : { data: r.data };
+  }, () => agentById(selected)?.role !== "secretariat", (path) => openPres(path), (r) => errText(r.code, r.err));
+  $("bCheck").onclick = () => { const s = agentById(selected)?.state; if (s?.file) runCheck(s.file); };
   $("bOpenNewer").onclick = async () => {
     const s = agentById(selected)?.state;
     if (s?.fileNewer) handle(await go().CtrlCall(selected, "pres.open", { path: s.fileNewer }));
@@ -539,7 +547,7 @@ function renderAgents() {
 }
 
 function select(id) {
-  if (selected !== id) { curDir = ""; files = []; }
+  if (selected !== id) { curDir = ""; files = []; $("checkBox").hidden = true; }
   selected = id;
   $("agentPanel").hidden = false;
   renderAgents();
@@ -562,6 +570,7 @@ function renderPanel() {
   $("cFile").textContent = s.file ? s.file : T("noFile");
   $("cStatus").innerHTML = statusBadge(s.status) + (s.app ? ` · ${esc(T("app_" + s.app))}` : "");
   $("cSlide").textContent = slideText(s);
+  $("bCheck").hidden = !s.file || !a.online;
   $("cNewer").hidden = !s.fileNewer;
   $("cNewerName").textContent = s.fileNewer ? s.fileNewer.split("/").pop() : "";
   $("bOpenNewer").disabled = !a.online || !a.holder;
@@ -633,6 +642,7 @@ async function onFileAction(e) {
   const isDir = tr.dataset.dir === "1";
   switch (btn.dataset.act) {
     case "open": return openPres(path);
+    case "check": return runCheck(path);
     case "get": return go().CtrlDownload(selected, path, isDir);
     case "ren": {
       const old = path.split("/").pop();

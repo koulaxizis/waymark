@@ -213,3 +213,26 @@ details.more .menu .btn { justify-content: flex-start; text-align: left; }
 tr.older .fname > span:first-of-type { color: var(--text-secondary); }
 .newer { margin-top: 6px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--warning); }
 .newer b { color: var(--text); overflow-wrap: anywhere; }
+
+/* Presentation check (0.2): the level is a word and a sign, the colour only helps. */
+.check { margin: 12px 0; padding: 12px; border: 1px solid var(--border); border-radius: 10px; }
+.check h4 { font-size: 15px; }
+.checks { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
+.checks li { display: grid; grid-template-columns: 9.5em 1fr; gap: 4px 10px; align-items: start; padding: 8px 10px; border-left: 3px solid var(--border); border-radius: 6px; background: color-mix(in oklab, var(--text) 4%, transparent); }
+.checks .lv { font-weight: 600; font-size: 13px; white-space: nowrap; }
+.checks .what { overflow-wrap: anywhere; }
+.checks li .btn { grid-column: 2; justify-self: start; }
+.checks li.lv-bad { border-left-color: var(--error); }
+.checks li.lv-bad .lv { color: var(--error); }
+.checks li.lv-warn { border-left-color: var(--warning); }
+.checks li.lv-warn .lv { color: var(--warning); }
+.checks li.lv-ok .lv { color: var(--success); }
+.checks li.lv-info .lv { color: var(--text-secondary); }
+.checks li.lv-ok .what, .checks li.lv-info .what { color: var(--text-secondary); }
+#chkFixed { color: var(--success); }
+#bCheck { margin-top: 6px; }
+@media (max-width: 560px) {
+  .checks li { grid-template-columns: 1fr; }
+  .checks li .btn { grid-column: auto; min-height: 44px; }
+  .checks li.lv-ok { grid-template-columns: auto 1fr; padding: 6px 10px; }
+}

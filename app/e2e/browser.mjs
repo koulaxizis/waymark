@@ -69,6 +69,10 @@ try {
   await page.click("#tStart");
   await page.waitForFunction(() => document.getElementById("tClock").textContent !== "20:00", null, { timeout: 5000 });
   const timer = await page.textContent("#tClock");
+  // The presentation check of the open file (0.2).
+  await page.click("#bCheck");
+  await page.waitForFunction(() => document.querySelectorAll("#chkList li").length > 0, null, { timeout: 15000 });
+  const check = String(await page.evaluate(() => document.querySelectorAll("#chkList li.lv-ok").length));
   await shot("5-pres");
   // The Agent's screen, as snapshots (0.2).
   await page.click("#tabScreen");
@@ -109,7 +113,7 @@ try {
     relayNotes = await page.textContent("#pvNotes");
     await shot("7-relay");
   }
-  log(JSON.stringify({ SAS: sas, Slide: slide, Resumed: resumed, Relayed: relayed, Notes: notes, RelayNotes: relayNotes, Timer: timer, Screen: screen }));
+  log(JSON.stringify({ SAS: sas, Slide: slide, Resumed: resumed, Relayed: relayed, Notes: notes, RelayNotes: relayNotes, Timer: timer, Screen: screen, Check: check }));
 } finally {
   await browser.close();
 }

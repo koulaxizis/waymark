@@ -10,7 +10,7 @@
 // reload, a new address) comes back without a new QR (Proposal 13).
 import { T, setLang, lang, applyI18n, errText } from "./i18n.js";
 import { Sha256 } from "./sha256.js";
-import { initTimer, redrawTimer, initPreview, updatePreview, initScreen, showScreen } from "./stage.js";
+import { initTimer, redrawTimer, initPreview, updatePreview, initScreen, showScreen, initCheck, runCheck, redrawCheck } from "./stage.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -75,7 +75,7 @@ function initChrome() {
     applyI18n();
     $("btnLang").textContent = lang() === "el" ? "EN" : "EL";
     if (agent) renderLive();
-    if (wired) redrawTimer();
+    if (wired) { redrawTimer(); redrawCheck(); }
   };
   relabel();
   $("btnLang").onclick = () => { setLang(lang() === "el" ? "en" : "el"); store.set("lang", lang()); relabel(); };
@@ -784,6 +784,7 @@ function renderLive() {
   $("cFile").textContent = s.file ? s.file : T("noFile");
   $("cStatus").innerHTML = statusBadge(s.status) + (s.app ? ` · ${esc(T("app_" + s.app))}` : "");
   $("cSlide").textContent = slideText(s);
+  $("bCheck").hidden = !s.file;
   // A newer version of the open file arrived (Β4): one tap opens it.
   $("cNewer").hidden = !s.fileNewer;
   $("cNewerName").textContent = s.fileNewer ? s.fileNewer.split("/").pop() : "";
@@ -849,6 +850,12 @@ function wireLive() {
     const r = await call("slide.preview", { slide: n }, 20000);
     return r.t === "ok" ? r.data : { code: r.code };
   });
+  // Presentation check (0.2): every role sees it, the secretariat cannot fix.
+  initCheck(async (c, args) => {
+    const r = await call(c, args, 65000);
+    return r.t === "ok" ? { data: r.data } : { code: r.code, err: r.err };
+  }, () => agent?.role !== "secretariat", (path) => openPres(path), errMsg);
+  $("bCheck").onclick = () => agent?.state?.file && runCheck(agent.state.file);
   $("bOpenNewer").onclick = async () => agent.state?.fileNewer && handle(await call("pres.open", { path: agent.state.fileNewer }));
   $("bPrev").onclick = cmd("pres.prev");
   $("bNext").onclick = cmd("pres.next");
@@ -944,6 +951,7 @@ function renderFiles() {
         ${e.dir ? "" : `<button class="btn ghost small" type="button" data-act="get" title="${esc(T("download"))}" aria-label="${esc(T("download"))}">↓</button>`}
         <details class="more"><summary class="btn ghost small" title="${esc(T("more"))}" aria-label="${esc(T("more"))}">⋯</summary>
           <div class="menu">
+            ${!e.dir && openable ? `<button class="btn ghost" type="button" data-act="check">✓ ${esc(T("checkBtn"))}</button>` : ""}
             <button class="btn ghost" type="button" data-act="ren">✎ ${esc(T("rename"))}</button>
             <button class="btn ghost" type="button" data-act="del">🗑 ${esc(T("delete"))}</button>
           </div></details></td></tr>`;
@@ -969,6 +977,7 @@ async function onFileAction(e) {
   switch (el.dataset.act) {
     case "cd": curDir = path; renderFiles(); return;
     case "open": return openPres(path);
+    case "check": return runCheck(path);
     case "get": return download(path);
     case "ren": {
       const old = path.split("/").pop();

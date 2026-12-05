@@ -58,6 +58,15 @@ const (
 	// Controller asks again after each answer, 2 to 5 times a second, while
 	// its Screen tab is open. The Agent shows who is watching.
 	CmdScreenShot = "screen.shot"
+	// CmdFileCheck checks a presentation on this laptop (0.2): fonts that
+	// are missing, videos that are missing or will not play, hidden slides,
+	// features of a newer PowerPoint, the slide size against the displays.
+	// Every role may ask: the secretariat sees the result too.
+	CmdFileCheck = "file.check"
+	// CmdFileFix applies one fix that a check offered: install a missing font
+	// found in the folder for this user, or relink missing videos in a copy
+	// named "name (Waymark).pptx". The speaker's file is never changed.
+	CmdFileFix = "file.fix"
 )
 
 // Error codes. The Controller shows each one as a sentence and what to do.
@@ -133,7 +142,9 @@ func Allowed(r Role, cmd string) bool {
 	case CmdPing, CmdStateGet, CmdFileList, CmdFileOffer, CmdFileChunk, CmdFileDone,
 		CmdFileGet, CmdFileMkdir, CmdFileRename, CmdFileDelete:
 		return r.Valid() // the secretariat may not rename or delete a file in use; the Agent checks that
-	case CmdControlTake, CmdControlFree, CmdSlidePreview, CmdScreenShot:
+	case CmdFileCheck:
+		return r.Valid()
+	case CmdControlTake, CmdControlFree, CmdSlidePreview, CmdScreenShot, CmdFileFix:
 		return r == RoleOperator || r == RoleSupervisor
 	}
 	if IsPres(cmd) {
@@ -342,6 +353,45 @@ type Event struct {
 
 // ChunkSize is the transfer unit.
 const ChunkSize = 64 << 10
+
+// CheckArgs names the file to check, or to fix with the fix of one item.
+type CheckArgs struct {
+	Path string `json:"path"`
+	Item string `json:"item,omitempty"`
+}
+
+// Check levels, from fine to will not work.
+const (
+	CheckOK   = "ok"
+	CheckInfo = "info"
+	CheckWarn = "warn"
+	CheckBad  = "bad"
+)
+
+// Fixes a check item can offer.
+const (
+	FixInstallFont = "install" // a font file with that name is in the folder
+	FixRelink      = "relink"  // the missing videos are in the folder: relink them in a copy
+)
+
+// CheckItem is one finding. Code and Args become a sentence on the
+// Controller, in its language; Level never goes without the words.
+type CheckItem struct {
+	ID    string   `json:"id"`
+	Level string   `json:"level"`
+	Code  string   `json:"code"`
+	Args  []string `json:"args,omitempty"`
+	Fix   string   `json:"fix,omitempty"`
+}
+
+// Check is the result of a check of one file on this laptop.
+type Check struct {
+	Path  string      `json:"path"`
+	Kind  string      `json:"kind"` // pptx, ppt, key, odp, pdf
+	Items []CheckItem `json:"items"`
+	// Fixed names what a fix did: the copy it wrote, or the font it installed.
+	Fixed string `json:"fixed,omitempty"`
+}
 
 // OpenableExt is the closed list of types the Agent opens. Transfer accepts any
 // type; the Agent never executes a file.

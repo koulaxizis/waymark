@@ -52,6 +52,7 @@ func (a *App) startAgent() error {
 	pm := pres.NewManager(openers...)
 	ag := agent.New(name, Version, store, pm, &agentUI{app: a})
 	ag.SetCapture(screen.Capture)
+	ag.SetDisplays(screen.Displays)
 	a.mu.Lock()
 	ag.AllowScreen(!a.cfg.ScreenOff)
 	a.mu.Unlock()

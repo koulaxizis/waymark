@@ -408,6 +408,15 @@ type CallError struct{ Code, Msg string }
 
 func (e *CallError) Error() string { return e.Code + ": " + e.Msg }
 
+// timeoutOf gives a presentation check more time: the first one reads every
+// font on the laptop, and a fix can copy a large file.
+func timeoutOf(cmd string) time.Duration {
+	if cmd == proto.CmdFileCheck || cmd == proto.CmdFileFix {
+		return 4 * CallTimeout
+	}
+	return CallTimeout
+}
+
 // Call sends a command and waits for the answer's data.
 func (c *Controller) Call(agentID, cmd string, args any) (json.RawMessage, error) {
 	a, err := c.get(agentID)
@@ -426,8 +435,9 @@ func (c *Controller) callLink(a *link, cmd string, args any, withSeq bool) (json
 }
 
 type sent struct {
-	id string
-	ch chan proto.Msg
+	id  string
+	ch  chan proto.Msg
+	cmd string
 }
 
 func (c *Controller) send(a *link, cmd string, args any, withSeq bool, stream chan proto.Msg) (sent, error) {
@@ -463,7 +473,7 @@ func (c *Controller) send(a *link, cmd string, args any, withSeq bool, stream ch
 		a.mu.Unlock()
 		return sent{}, err
 	}
-	return sent{id, ch}, nil
+	return sent{id, ch, cmd}, nil
 }
 
 func (c *Controller) wait(a *link, s sent) (json.RawMessage, error) {
@@ -476,7 +486,7 @@ func (c *Controller) wait(a *link, s sent) (json.RawMessage, error) {
 			return nil, &CallError{Code: r.Code, Msg: r.Err}
 		}
 		return r.Data, nil
-	case <-time.After(CallTimeout):
+	case <-time.After(timeoutOf(s.cmd)):
 		a.mu.Lock()
 		delete(a.pending, s.id)
 		a.mu.Unlock()

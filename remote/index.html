@@ -181,9 +181,18 @@
         <button role="tab" id="tabFiles" type="button" aria-selected="false" data-i18n="tabFiles"></button>
         <button role="tab" id="tabScreen" type="button" aria-selected="false" data-i18n="tabScreen"></button>
       </div>
+      <section id="checkBox" class="check" hidden aria-live="polite">
+        <div class="row" style="justify-content:space-between;flex-wrap:nowrap">
+          <h4 style="margin:0;min-width:0;word-break:break-word"><span data-i18n="checkTitle"></span>: <span id="chkFile"></span></h4>
+          <button class="btn ghost small" type="button" id="chkClose" data-i18n="chkClose"></button>
+        </div>
+        <p id="chkSum" class="small"></p>
+        <p id="chkFixed" class="small newer" hidden></p>
+        <ul id="chkList" class="checks"></ul>
+      </section>
       <section id="panePres">
         <div class="row" style="justify-content:space-between;margin-bottom:12px">
-          <div style="min-width:0"><div id="cFile" style="word-break:break-word"></div><div id="cStatus" class="small"></div><div id="cNewer" class="newer small" hidden><span data-i18n="newerLead"></span> <b id="cNewerName"></b> <button class="btn small primary" type="button" id="bOpenNewer" data-i18n="openNewer"></button></div></div>
+          <div style="min-width:0"><div id="cFile" style="word-break:break-word"></div><div id="cStatus" class="small"></div><button class="btn small" type="button" id="bCheck" data-i18n="checkBtn" hidden></button><div id="cNewer" class="newer small" hidden><span data-i18n="newerLead"></span> <b id="cNewerName"></b> <button class="btn small primary" type="button" id="bOpenNewer" data-i18n="openNewer"></button></div></div>
           <div class="slidebig num" id="cSlide">–</div>
         </div>
         <div class="pad">

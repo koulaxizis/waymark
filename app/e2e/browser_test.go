@@ -194,7 +194,7 @@ func TestBrowserController(t *testing.T) {
 	}
 	var res struct {
 		SAS, Slide, Resumed, Relayed, DownloadSHA string
-		Notes, RelayNotes, Timer, Screen          string
+		Notes, RelayNotes, Timer, Screen, Check   string
 	}
 	lines := strings.Split(strings.TrimSpace(stdout.String()), "\n")
 	if err := json.Unmarshal([]byte(lines[len(lines)-1]), &res); err != nil {
@@ -217,6 +217,9 @@ func TestBrowserController(t *testing.T) {
 	}
 	if res.Timer == "" || res.Timer == "20:00" {
 		t.Errorf("talk timer did not run: %q", res.Timer)
+	}
+	if res.Check != "2" { // size, fonts: the fake PDF has no pages to count
+		t.Errorf("presentation check: %q items fine", res.Check)
 	}
 	if res.Screen != "1280×720" {
 		t.Errorf("screen view: %q", res.Screen)
