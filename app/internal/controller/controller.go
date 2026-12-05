@@ -25,6 +25,7 @@ import (
 	"github.com/koulaxizis/waymark/app/internal/netif"
 	"github.com/koulaxizis/waymark/app/internal/pair"
 	"github.com/koulaxizis/waymark/app/internal/proto"
+	"github.com/koulaxizis/waymark/app/internal/rtc"
 	"github.com/koulaxizis/waymark/app/internal/secure"
 )
 
@@ -93,6 +94,7 @@ type link struct {
 	seq      uint64
 	pending  map[string]*pend
 	streams  map[string]chan proto.Msg
+	rtcBusy  atomic.Bool
 	mu       sync.Mutex
 }
 
@@ -169,6 +171,12 @@ func (c *Controller) SetRelay(url, key string) { c.l.SetRelay(url, key) }
 
 // NewCode replaces the code.
 func (c *Controller) NewCode() { c.l.NewCode() }
+
+// LiteCode is the code to type in Agent Lite, "" while no relay is set.
+func (c *Controller) LiteCode() string { return c.l.LiteCode() }
+
+// NewLiteCode replaces the Agent Lite code.
+func (c *Controller) NewLiteCode() { c.l.NewLiteCode() }
 
 // Close stops everything.
 func (c *Controller) Close() {
@@ -314,6 +322,12 @@ func (c *Controller) read(a *link, conn *secure.Conn) {
 			if st != nil {
 				st <- m
 			}
+		case proto.TRTC:
+			// An Agent Lite on the relay asks for a direct way. One at a
+			// time; the answer goes back on the link the offer came in on.
+			if a.rtcBusy.CompareAndSwap(false, true) {
+				go c.answerRTC(a, conn, m)
+			}
 		case proto.TBye:
 			a.mu.Lock()
 			c.mu.Lock()
@@ -325,6 +339,26 @@ func (c *Controller) read(a *link, conn *secure.Conn) {
 			return
 		}
 	}
+}
+
+// rtcOffer is the data of an rtc message.
+type rtcOffer struct {
+	SDP string `json:"sdp"`
+}
+
+func (c *Controller) answerRTC(a *link, conn *secure.Conn, m proto.Msg) {
+	defer a.rtcBusy.Store(false)
+	var o rtcOffer
+	if json.Unmarshal(m.Data, &o) != nil {
+		return
+	}
+	ans, err := rtc.AnswerLite(o.SDP, c.l.Serve, 20*time.Second)
+	if err != nil {
+		c.ui.Log("%s: no direct way: %v", a.name, err)
+		return
+	}
+	b, _ := json.Marshal(rtcOffer{SDP: ans})
+	conn.Send(proto.Msg{V: proto.Version, T: proto.TRTC, ID: m.ID, Data: b})
 }
 
 func (c *Controller) pinger() {

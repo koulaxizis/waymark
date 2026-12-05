@@ -27,6 +27,7 @@ const (
 	TFileData = "file.data" // Agent -> one Controller, a download chunk
 	TBye      = "bye"       // either side, closing on purpose
 	TAddrs    = "addrs"     // Controller -> Agent, where else to reach it
+	TRTC      = "rtc"       // Agent Lite <-> Controller, a WebRTC offer and its answer
 )
 
 // Commands. The Agent runs these and nothing else: no shell, no arbitrary files.

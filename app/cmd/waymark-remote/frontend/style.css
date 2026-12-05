@@ -52,7 +52,7 @@ main { padding: 16px; max-width: 1200px; margin: 0 auto; }
 .btn svg { width: 18px; height: 18px; }
 :focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 
-input[type=text], input[type=number], select {
+input[type=text], input[type=number], input[type=url], input[type=password], select {
   min-height: 40px; padding: 8px 10px; border-radius: 8px;
   background: var(--bg); border: 1px solid var(--border-strong); width: 100%;
 }

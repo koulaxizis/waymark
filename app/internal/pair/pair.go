@@ -119,6 +119,14 @@ type Listener struct {
 	relayOnce sync.Once
 	btln      net.Listener // nil: no Bluetooth adapter
 	btAddr    string
+
+	// Agent Lite (lite.go): the code now, wrong tries, and the waiting
+	// socket's wake-ups when the code or the relay changes.
+	lite       *liteState
+	liteFails  int
+	liteKick   chan struct{}
+	relayKick2 chan struct{}
+	liteOnce   sync.Once
 }
 
 // Listen opens a TCP port in 49152-65535 on every IPv4 interface.
@@ -134,6 +142,7 @@ func Listen(name string, role proto.Role) (*Listener, error) {
 		if err == nil {
 			l := &Listener{Name: name, Role: role, ln: ln, port: port, pairs: map[string]*known{}, listAddrs: ListAddrs,
 				results: make(chan accepted), done: make(chan struct{}), relayKick: make(chan struct{}, 1),
+				liteKick: make(chan struct{}, 1), relayKick2: make(chan struct{}, 1),
 				room: hex.EncodeToString(secure.RandBytes(16))}
 			l.secret = randUint32() & (1<<30 - 1)
 			if bl, ba, err := BTListen(); err == nil {
@@ -184,11 +193,22 @@ func (l *Listener) SetRelay(url, key string) {
 	} else {
 		l.relay = &relay.Config{URL: url, Key: key, Room: l.room}
 	}
+	if l.lite == nil {
+		l.lite = newLite()
+	}
 	l.mu.Unlock()
 	l.relayOnce.Do(func() { go l.relayLoop() })
+	l.liteOnce.Do(func() { go l.liteLoop() })
 	select {
 	case l.relayKick <- struct{}{}:
 	default:
+	}
+	select {
+	case l.relayKick2 <- struct{}{}:
+	default:
+	}
+	if l.OnCode != nil {
+		l.OnCode() // the Lite code shows or goes
 	}
 }
 
@@ -405,6 +425,8 @@ func (l *Listener) handshake(c net.Conn) (*Session, error) {
 		return l.pairNew(c, h)
 	case "resume":
 		return l.resume(c, h)
+	case "lite":
+		return l.pairLite(c, h)
 	}
 	return nil, fmt.Errorf("unexpected %q", h.T)
 }
@@ -438,8 +460,14 @@ func (l *Listener) pairNew(c net.Conn, h hello) (*Session, error) {
 	}
 	// The code is right: it is used up, whatever the presenter answers.
 	l.NewCode()
+	return l.finishPair(c, key, h.Name)
+}
+
+// finishPair shows the check number and waits for the presenter to accept
+// on the Agent and grant a role.
+func (l *Listener) finishPair(c net.Conn, key []byte, name string) (*Session, error) {
 	if l.OnSAS != nil {
-		l.OnSAS(secure.SAS(key), h.Name)
+		l.OnSAS(secure.SAS(key), name)
 	}
 	c.SetDeadline(time.Now().Add(ConfirmTimeout))
 	sc := secure.NewConn(c, secure.Derive(key, "session", nil), false)
@@ -457,9 +485,9 @@ func (l *Listener) pairNew(c net.Conn, h hello) (*Session, error) {
 	c.SetDeadline(time.Time{})
 	id := pairID(key)
 	l.mu.Lock()
-	l.pairs[id] = &known{key: key, until: time.Now().Add(KeyLife), name: h.Name, role: cm.Role}
+	l.pairs[id] = &known{key: key, until: time.Now().Add(KeyLife), name: name, role: cm.Role}
 	l.mu.Unlock()
-	return &Session{Conn: sc, ID: id, AgentName: h.Name, Role: cm.Role}, nil
+	return &Session{Conn: sc, ID: id, AgentName: name, Role: cm.Role}, nil
 }
 
 func (l *Listener) fail(err error) error {

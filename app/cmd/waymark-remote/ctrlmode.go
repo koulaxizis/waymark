@@ -77,6 +77,21 @@ func (a *App) CtrlNewCode() {
 	}
 }
 
+// CtrlLiteCode is the Agent Lite code, "" while no relay is set.
+func (a *App) CtrlLiteCode() string {
+	if c, err := a.getCtrl(); err == nil {
+		return c.LiteCode()
+	}
+	return ""
+}
+
+// CtrlNewLiteCode replaces the Agent Lite code.
+func (a *App) CtrlNewLiteCode() {
+	if c, err := a.getCtrl(); err == nil {
+		c.NewLiteCode()
+	}
+}
+
 // CtrlAgents lists the paired Agents.
 func (a *App) CtrlAgents() ([]controller.AgentInfo, error) {
 	c, err := a.getCtrl()
