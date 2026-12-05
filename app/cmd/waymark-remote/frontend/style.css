@@ -205,3 +205,11 @@ details.more .menu .btn { justify-content: flex-start; text-align: left; }
 .screen img { display: block; max-width: 100%; height: auto; }
 .card.watch { border-color: var(--warning); }
 .card.watch b { color: var(--warning); }
+
+/* File versions (Β4) */
+.ver { margin-left: 8px; font-size: 12px; padding: 1px 6px; border-radius: 6px; border: 1px solid currentColor; white-space: nowrap; }
+.ver.new { color: var(--success); }
+.ver.old { color: var(--text-tertiary); }
+tr.older .fname > span:first-of-type { color: var(--text-secondary); }
+.newer { margin-top: 6px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--warning); }
+.newer b { color: var(--text); overflow-wrap: anywhere; }

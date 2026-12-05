@@ -658,6 +658,7 @@ func (a *Agent) handle(p *peer, c Link, m proto.Msg) *proto.Msg {
 		ev := proto.Event{Kind: "file.new", Path: final, By: &p.info}
 		a.ui.Event(ev)
 		a.broadcast(proto.Msg{V: proto.Version, T: proto.TEvent, Data: mustJSON(ev)})
+		a.changed() // a newer version of the open file shows at once (Β4)
 		return ok(m, proto.PathArgs{Path: final})
 	case proto.CmdFileGet:
 		var args proto.GetArgs
@@ -842,6 +843,7 @@ func (a *Agent) State() proto.State {
 	if file != "" {
 		s.File = a.store.Rel(file)
 		s.FileSHA = a.fileSHA
+		s.FileNewer = a.store.NewerOf(s.File)
 	}
 	if s.Status == "" {
 		s.Status = proto.StatusIdle

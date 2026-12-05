@@ -4,6 +4,7 @@ All notable changes to Waymark Remote. Versions follow `MAJOR.MINOR.PATCH`.
 
 ## 0.2.0 (unreleased)
 
+- File versions (Proposal 15, Β4): a file sent again under the same name is still kept as "name (2)", nothing is overwritten, and the file list now marks the newest copy "newer version" and the others "older version". When a newer version of the open presentation arrives, the Control tab says so with an "Open it" button.
 - Screen view (Proposal 15, wave 0.2): operators and supervisors get a Screen tab that shows the Agent's screen as snapshots, 2, 3 or 5 a second (JPEG, up to 1600 px, scaled to the window), with a choice of display when there are several. It asks only while the tab is open and the page is in view. The Agent names whoever is watching in a banner with a Stop button, and a switch ("Connected operators may see my screen", on by default, kept in the settings) turns it off. Windows needs no admin rights; macOS asks once for Screen Recording; Linux needs an X11 session. New command `screen.shot`, at most 5 pictures a second for each Controller; new error `SCREEN_OFF`. The secretariat cannot see the screen.
 
 ## 0.1.2 (unreleased)

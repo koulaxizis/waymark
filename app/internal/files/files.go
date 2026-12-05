@@ -21,6 +21,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"unicode"
@@ -212,7 +213,89 @@ func (s *Store) List() ([]proto.Entry, error) {
 		return nil
 	})
 	sort.SliceStable(out, func(i, j int) bool { return strings.ToLower(out[i].Path) < strings.ToLower(out[j].Path) })
+	markVersions(out)
 	return out, err
+}
+
+// NewerOf returns the newest version of rel when someone sent a newer one
+// under the same name, else "". Only rel's folder is read.
+func (s *Store) NewerOf(rel string) string {
+	if rel == "" {
+		return ""
+	}
+	dir := path.Dir(rel)
+	if dir == "." {
+		dir = ""
+	}
+	ents, err := os.ReadDir(filepath.Join(s.root, filepath.FromSlash(dir)))
+	if err != nil {
+		return ""
+	}
+	var es []proto.Entry
+	for _, d := range ents {
+		if d.IsDir() {
+			continue
+		}
+		info, err := d.Info()
+		if err != nil {
+			continue
+		}
+		es = append(es, proto.Entry{Path: path.Join(dir, d.Name()), MTime: info.ModTime().Unix()})
+	}
+	markVersions(es)
+	for _, e := range es {
+		if e.Path == rel {
+			return e.Newer
+		}
+	}
+	return ""
+}
+
+// versionOf splits "dir/talk (3).pptx" into the base "dir/talk.pptx" and 3;
+// a name without " (n)" is version 1.
+func versionOf(rel string) (base string, n int) {
+	dir, name := path.Split(rel)
+	ext := path.Ext(name)
+	stem := strings.TrimSuffix(name, ext)
+	if i := strings.LastIndex(stem, " ("); i > 0 && strings.HasSuffix(stem, ")") {
+		if v, err := strconv.Atoi(stem[i+2 : len(stem)-1]); err == nil && v >= 2 {
+			return dir + stem[:i] + ext, v
+		}
+	}
+	return rel, 1
+}
+
+// markVersions finds files sent again under one name and marks the newest.
+// The newest is the one written last, which is the highest number unless
+// someone renamed files by hand.
+func markVersions(es []proto.Entry) {
+	type ver struct{ i, n int }
+	groups := map[string][]ver{}
+	for i, e := range es {
+		if e.Dir {
+			continue
+		}
+		base, n := versionOf(e.Path)
+		groups[strings.ToLower(base)] = append(groups[strings.ToLower(base)], ver{i, n})
+	}
+	for _, g := range groups {
+		if len(g) < 2 {
+			continue
+		}
+		best := g[0]
+		for _, v := range g[1:] {
+			a, b := es[v.i], es[best.i]
+			if a.MTime > b.MTime || (a.MTime == b.MTime && v.n > best.n) {
+				best = v
+			}
+		}
+		es[best.i].Latest = true
+		for _, v := range g {
+			if v.i != best.i {
+				es[v.i].Newer = es[best.i].Path
+			}
+		}
+	}
 }
 
 // partial is the on-disk record of an upload in progress.

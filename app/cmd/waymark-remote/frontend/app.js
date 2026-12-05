@@ -386,8 +386,8 @@ function fileRow(e, actions) {
       <button class="btn ghost small" data-act="get" title="${esc(T("download"))}">↓</button>
       <button class="btn ghost small" data-act="ren" title="${esc(T("rename"))}">✎</button>
       <button class="btn ghost small" data-act="del" title="${esc(T("delete"))}">🗑</button></td>`;
-  return `<tr data-path="${esc(e.path)}" data-dir="${e.dir ? 1 : 0}">
-    <td><span class="fname" style="padding-left:${depth * 18}px">${e.dir ? ICON_DIR : ICON_FILE}<span>${esc(name)}</span>${e.open ? `<span class="open-tag">${esc(T("inUse"))}</span>` : ""}</span></td>
+  return `<tr data-path="${esc(e.path)}" data-dir="${e.dir ? 1 : 0}"${e.newer ? ' class="older"' : ""}>
+    <td><span class="fname" style="padding-left:${depth * 18}px">${e.dir ? ICON_DIR : ICON_FILE}<span>${esc(name)}</span>${e.open ? `<span class="open-tag">${esc(T("inUse"))}</span>` : ""}${e.latest ? `<span class="ver new">${esc(T("verNew"))}</span>` : ""}${e.newer ? `<span class="ver old">${esc(T("verOld"))}</span>` : ""}</span></td>
     <td class="small muted num">${e.dir ? "" : fmtSize(e.size)}</td>
     <td class="small muted num">${new Date(e.mtime * 1000).toLocaleString(lang() === "el" ? "el-GR" : "en-GB", { hour12: false, dateStyle: "short", timeStyle: "short" })}</td>
     ${acts}</tr>`;
@@ -443,6 +443,10 @@ function initController() {
     return r && r.code ? { code: r.code, err: r.err } : r.data;
   }, (r) => errText(r.code, r.err));
   const cmd = (c, args) => async () => handle(await go().CtrlCall(selected, c, args ?? null));
+  $("bOpenNewer").onclick = async () => {
+    const s = agentById(selected)?.state;
+    if (s?.fileNewer) handle(await go().CtrlCall(selected, "pres.open", { path: s.fileNewer }));
+  };
   $("bPrev").onclick = cmd("pres.prev");
   $("bNext").onclick = cmd("pres.next");
   $("bStart").onclick = cmd("pres.start");
@@ -558,6 +562,9 @@ function renderPanel() {
   $("cFile").textContent = s.file ? s.file : T("noFile");
   $("cStatus").innerHTML = statusBadge(s.status) + (s.app ? ` · ${esc(T("app_" + s.app))}` : "");
   $("cSlide").textContent = slideText(s);
+  $("cNewer").hidden = !s.fileNewer;
+  $("cNewerName").textContent = s.fileNewer ? s.fileNewer.split("/").pop() : "";
+  $("bOpenNewer").disabled = !a.online || !a.holder;
   document.querySelectorAll("#panePres .pad button").forEach((b) => (b.disabled = !a.online || !a.holder));
   $("bBlack").textContent = s.status === "black" ? T("unblack") : T("black");
   updatePreview({ ...s, file: s.file ? a.id + "/" + s.file : "" }, canPres && a.online);
