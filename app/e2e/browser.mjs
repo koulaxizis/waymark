@@ -113,7 +113,51 @@ try {
     relayNotes = await page.textContent("#pvNotes");
     await shot("7-relay");
   }
-  log(JSON.stringify({ SAS: sas, Slide: slide, Resumed: resumed, Relayed: relayed, Notes: notes, RelayNotes: relayNotes, Timer: timer, Screen: screen, Check: check }));
+  // No network and no relay: the Android app comes back over Bluetooth
+  // (0.2). A stand-in for the app's bridge carries the stream over a
+  // WebSocket to the test, which hands it to the Agent's Bluetooth door.
+  let bt = "";
+  if (process.env.WM_BT_PROXY) {
+    await page.addInitScript((proxy) => {
+      const socks = new Map();
+      let n = 0;
+      const b64 = (buf) => { let s = ""; new Uint8Array(buf).forEach((c) => (s += String.fromCharCode(c))); return btoa(s); };
+      window.WaymarkAndroid = {
+        btSupported: () => true,
+        btOpen(addr) {
+          const id = ++n;
+          const ws = new WebSocket(proxy + "?addr=" + encodeURIComponent(addr));
+          ws.binaryType = "arraybuffer";
+          ws.onopen = () => window.wmBT(id, "open", "");
+          ws.onmessage = (e) => window.wmBT(id, "data", b64(e.data));
+          ws.onclose = () => window.wmBT(id, "close", "");
+          socks.set(id, ws);
+          return id;
+        },
+        btSend(id, b) { const ws = socks.get(id); if (!ws || ws.readyState !== 1) return false; ws.send(Uint8Array.from(atob(b), (c) => c.charCodeAt(0))); return true; },
+        btClose(id) { socks.get(id)?.close(); },
+        keepAwake() {},
+      };
+    }, process.env.WM_BT_PROXY);
+    await page.evaluate(() => {
+      localStorage.removeItem("wm.relay");
+      const r = JSON.parse(localStorage.getItem("wm.resume"));
+      if (!r.bt) throw new Error("the Agent never gave its Bluetooth address");
+      r.ips = ["192.0.2.1"];
+      r.port = 9;
+      localStorage.setItem("wm.resume", JSON.stringify(r));
+    });
+    await page.reload();
+    await page.waitForSelector("#sLive:not([hidden])", { timeout: 10000 });
+    await page.waitForFunction(() => /Bluetooth/.test(document.getElementById("topStatus").textContent) && document.querySelector("#topStatus .status.ok"), null, { timeout: 60000 });
+    log("bluetooth:", await page.textContent("#topStatus"));
+    await page.waitForFunction(() => document.getElementById("cSlide").textContent === "4 / 5", null, { timeout: 10000 });
+    await page.click("#bNext");
+    await page.waitForFunction(() => document.getElementById("cSlide").textContent === "5 / 5", null, { timeout: 10000 });
+    bt = await page.textContent("#cSlide");
+    await shot("8-bluetooth");
+  }
+  log(JSON.stringify({ SAS: sas, Slide: slide, Resumed: resumed, Relayed: relayed, Notes: notes, RelayNotes: relayNotes, Timer: timer, Screen: screen, Check: check, Bluetooth: bt }));
 } finally {
   await browser.close();
 }

@@ -40,9 +40,21 @@ func relayRoom(key []byte) string {
 
 var relayMagic = []byte("WMR1")
 
-// RelayLink is the page's link over the relay, shaped like Link.
+// msgConn carries whole messages: a relay socket, or a Bluetooth stream
+// with a length in front of each message (btdoor.go).
+type msgConn interface {
+	ReadMessage() ([]byte, error)
+	Write(p []byte) (int, error)
+	SetReadDeadline(t time.Time) error
+	SetWriteDeadline(t time.Time) error
+	Close() error
+}
+
+// RelayLink is the page's link over the relay, shaped like Link. The same
+// boxes run over Bluetooth from the Android app (0.2); kind says which.
 type RelayLink struct {
-	conn     *relay.Conn
+	conn     msgConn
+	kind     string
 	send     cipher.AEAD
 	recv     cipher.AEAD
 	wmu      sync.Mutex
@@ -73,6 +85,19 @@ func relayAccept(c *relay.Conn, key []byte, id string) (*RelayLink, error) {
 	if err != nil {
 		return nil, err
 	}
+	return boxAccept(c, m1, key, id, "relay")
+}
+
+// pageID reads the page id from the page's first message, or "".
+func pageID(m1 []byte) string {
+	if len(m1) < 4+1+16 || !bytes.Equal(m1[:4], relayMagic) {
+		return ""
+	}
+	return string(m1[21:])
+}
+
+// boxAccept runs the rest of the handshake after the page's first message.
+func boxAccept(c msgConn, m1, key []byte, id, kind string) (*RelayLink, error) {
 	if len(m1) < 4+1+16 || !bytes.Equal(m1[:4], relayMagic) {
 		return nil, errors.New("not a Waymark page")
 	}
@@ -98,6 +123,7 @@ func relayAccept(c *relay.Conn, key []byte, id string) (*RelayLink, error) {
 	c.SetReadDeadline(time.Time{})
 	l := &RelayLink{
 		conn:   c,
+		kind:   kind,
 		send:   gcm(secure.MAC(key, []byte("wm-b-relay-a2p"), nP, nA)),
 		recv:   gcm(secure.MAC(key, []byte("wm-b-relay-p2a"), nP, nA)),
 		in:     make(chan []byte, 256),
@@ -134,7 +160,7 @@ func (l *RelayLink) shut() { l.once.Do(func() { close(l.closed) }) }
 func (l *RelayLink) Done() <-chan struct{} { return l.closed }
 
 // Kind names the path for the Agent screen.
-func (l *RelayLink) Kind() string { return "relay" }
+func (l *RelayLink) Kind() string { return l.kind }
 
 // Send writes one JSON message in a box.
 func (l *RelayLink) Send(v any) error {
