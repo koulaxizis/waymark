@@ -34,6 +34,18 @@ func Capture(n, width int) (proto.Screen, error) {
 	return Encode(img, width, n, count)
 }
 
+// Displays gives the size of each display, the main one first, for the
+// presentation check: slides of another shape show with black bars.
+func Displays() [][2]int {
+	n := screenshot.NumActiveDisplays()
+	out := make([][2]int, 0, n)
+	for i := 0; i < n; i++ {
+		b := screenshot.GetDisplayBounds(i)
+		out = append(out, [2]int{b.Dx(), b.Dy()})
+	}
+	return out
+}
+
 // Encode scales img down to width and makes the JPEG.
 func Encode(img image.Image, width, n, count int) (proto.Screen, error) {
 	if width <= 0 || width > proto.ScreenMaxWidth {

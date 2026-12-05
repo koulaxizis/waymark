@@ -1,6 +1,7 @@
 package controller_test
 
 import (
+	"archive/zip"
 	"bytes"
 	"crypto/rand"
 	"encoding/json"
@@ -396,5 +397,83 @@ func TestNewerVersion(t *testing.T) {
 	json.Unmarshal(raw, &l)
 	if len(l) != 2 || l[1].Path != "talk.pptx" || l[1].Newer != "talk (2).pptx" || !l[0].Latest {
 		t.Fatalf("list %+v", l)
+	}
+}
+
+// checkPPTX writes a deck whose slide 1 links a video that is not where the
+// speaker left it.
+func checkPPTX(t *testing.T, p string) {
+	t.Helper()
+	f, _ := os.Create(p)
+	zw := zip.NewWriter(f)
+	ns := "http://schemas.openxmlformats.org/officeDocument/2006/relationships/"
+	for name, body := range map[string]string{
+		"ppt/presentation.xml":             `<p:presentation><p:sldIdLst><p:sldId id="256" r:id="rId2"/></p:sldIdLst><p:sldSz cx="12192000" cy="6858000"/></p:presentation>`,
+		"ppt/_rels/presentation.xml.rels":  `<Relationships><Relationship Id="rId2" Type="` + ns + `slide" Target="slides/slide1.xml"/></Relationships>`,
+		"ppt/slides/slide1.xml":            `<p:sld><a:latin typeface="Arial"/></p:sld>`,
+		"ppt/slides/_rels/slide1.xml.rels": `<Relationships><Relationship Id="rId1" Type="` + ns + `video" Target="file:///C:/Users/speaker/clip.mp4" TargetMode="External"/></Relationships>`,
+	} {
+		w, _ := zw.Create(name)
+		w.Write([]byte(body))
+	}
+	zw.Close()
+	f.Close()
+}
+
+func TestCheck(t *testing.T) {
+	_, c, _, id, _ := setup(t, proto.RoleOperator, "")
+	dir := t.TempDir()
+	src := filepath.Join(dir, "talk.pptx")
+	checkPPTX(t, src)
+	os.WriteFile(filepath.Join(dir, "clip.mp4"), []byte("video"), 0o644)
+	deck, err := c.Upload(id, src, "talk.pptx")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Upload(id, filepath.Join(dir, "clip.mp4"), "clip.mp4"); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := c.Call(id, proto.CmdFileCheck, proto.CheckArgs{Path: deck})
+	var res proto.Check
+	json.Unmarshal(raw, &res)
+	if err != nil || res.Kind != "pptx" || len(res.Items) == 0 {
+		t.Fatalf("check %+v %v", res, err)
+	}
+	video := res.Items[0]
+	if video.Code != "VIDEO_MISSING" || video.Fix != proto.FixRelink {
+		t.Fatalf("first item %+v", video)
+	}
+	raw, err = c.Call(id, proto.CmdFileFix, proto.CheckArgs{Path: deck, Item: video.ID})
+	res = proto.Check{}
+	json.Unmarshal(raw, &res)
+	if err != nil || res.Path != "talk (Waymark).pptx" || res.Fixed != "talk (Waymark).pptx" {
+		t.Fatalf("fix %+v %v", res, err)
+	}
+	for _, it := range res.Items {
+		if it.Level == proto.CheckBad {
+			t.Fatalf("still bad after the fix: %+v", it)
+		}
+	}
+	if _, err := c.Call(id, proto.CmdFileCheck, proto.CheckArgs{Path: "../x.pptx"}); err == nil {
+		t.Fatal("checked a file outside the folder")
+	}
+	if _, err := c.Call(id, proto.CmdFileCheck, proto.CheckArgs{Path: "clip.mp4"}); codeOf(err) != proto.ErrFileType {
+		t.Fatalf("checked a video: %v", err)
+	}
+}
+
+func TestSecretariatCheck(t *testing.T) {
+	_, c, _, id, _ := setup(t, proto.RoleSecretariat, "")
+	src := filepath.Join(t.TempDir(), "talk.pptx")
+	checkPPTX(t, src)
+	deck, err := c.Upload(id, src, "talk.pptx")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Call(id, proto.CmdFileCheck, proto.CheckArgs{Path: deck}); err != nil {
+		t.Fatalf("the secretariat sees the check: %v", err)
+	}
+	if _, err := c.Call(id, proto.CmdFileFix, proto.CheckArgs{Path: deck, Item: "video:x"}); codeOf(err) != proto.ErrNotAllowed {
+		t.Fatalf("the secretariat fixed: %v", err)
 	}
 }

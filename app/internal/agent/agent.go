@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/koulaxizis/waymark/app/internal/check"
 	"github.com/koulaxizis/waymark/app/internal/files"
 	"github.com/koulaxizis/waymark/app/internal/netif"
 	"github.com/koulaxizis/waymark/app/internal/pair"
@@ -63,6 +64,10 @@ type Agent struct {
 	lastAddrs string // this laptop's addresses at the last tick (ticker only)
 
 	drawing chan struct{} // slide previews being drawn, at most cap at once
+	// checking holds the presentation checks running now (0.2); displays
+	// gives the size of each display for the check of the slide shape.
+	checking chan struct{}
+	displays func() [][2]int
 
 	// Screen viewing (0.2): the capture function, whether the presenter
 	// allows it, and when each Controller last took a picture.
@@ -115,7 +120,7 @@ type peer struct {
 func New(name, version string, store *files.Store, pm *pres.Manager, ui UI) *Agent {
 	a := &Agent{Name: name, Version: version, store: store, pres: pm, ui: ui,
 		peers: map[string]*peer{}, lostAt: map[string]time.Time{}, wake: make(chan struct{}, 1),
-		drawing: make(chan struct{}, 4), screenOn: true, shotAt: map[string]time.Time{}}
+		drawing: make(chan struct{}, 4), checking: make(chan struct{}, 2), screenOn: true, shotAt: map[string]time.Time{}}
 	go a.ticker()
 	return a
 }
@@ -126,6 +131,72 @@ func (a *Agent) SetCapture(f func(display, width int) (proto.Screen, error)) {
 	a.mu.Lock()
 	a.capture = f
 	a.mu.Unlock()
+}
+
+// SetDisplays gives the check the size of each display, the main one first.
+func (a *Agent) SetDisplays(f func() [][2]int) {
+	a.mu.Lock()
+	a.displays = f
+	a.mu.Unlock()
+}
+
+func (a *Agent) checkEnv() check.Env {
+	a.mu.Lock()
+	d := a.displays
+	a.mu.Unlock()
+	return check.Env{Fonts: check.SystemFonts, Displays: d, Folder: a.store.Root()}
+}
+
+// runCheck checks or fixes a file away from the message loop: reading a
+// large file or installing a font takes a moment.
+func (a *Agent) runCheck(p *peer, c Link, m proto.Msg) *proto.Msg {
+	var args proto.CheckArgs
+	if err := json.Unmarshal(m.Args, &args); err != nil {
+		return fail(m, proto.ErrBadRequest, err.Error())
+	}
+	abs, err := a.store.Path(args.Path)
+	if err != nil {
+		return failErr(m, err)
+	}
+	if m.Cmd == proto.CmdFileFix && args.Item == "" {
+		return fail(m, proto.ErrBadRequest, "which item?")
+	}
+	select {
+	case a.checking <- struct{}{}:
+	default:
+		return fail(m, proto.ErrBusy, "a check is running")
+	}
+	go func() {
+		defer func() { <-a.checking }()
+		env := a.checkEnv()
+		target, fixed := abs, ""
+		if m.Cmd == proto.CmdFileFix {
+			t, what, err := check.Fix(abs, args.Item, env)
+			if err != nil {
+				c.Send(fail(m, check.CodeOf(err), err.Error()))
+				return
+			}
+			target, fixed = t, what
+			if t != abs {
+				rel := a.store.Rel(t)
+				a.ui.Log("%s wrote %s with the videos relinked", p.info.Name, rel)
+				ev := proto.Event{Kind: "file.new", Path: rel, By: &p.info}
+				a.ui.Event(ev)
+				a.broadcast(proto.Msg{V: proto.Version, T: proto.TEvent, Data: mustJSON(ev)})
+				a.changed()
+			} else {
+				a.ui.Log("%s installed the font %s for this user", p.info.Name, what)
+			}
+		}
+		res, err := check.Run(target, a.store.Rel(target), env)
+		if err != nil {
+			c.Send(fail(m, check.CodeOf(err), err.Error()))
+			return
+		}
+		res.Fixed = fixed
+		c.Send(ok(m, res))
+	}()
+	return nil
 }
 
 // AllowScreen turns screen viewing on or off for every Controller. Off
@@ -602,6 +673,8 @@ func (a *Agent) handle(p *peer, c Link, m proto.Msg) *proto.Msg {
 		return ok(m, nil)
 	case proto.CmdScreenShot:
 		return a.shot(p, c, m)
+	case proto.CmdFileCheck, proto.CmdFileFix:
+		return a.runCheck(p, c, m)
 	case proto.CmdSlidePreview:
 		var args proto.SlideArgs
 		json.Unmarshal(m.Args, &args)

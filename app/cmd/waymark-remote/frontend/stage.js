@@ -225,3 +225,89 @@ async function startScreen() {
     await new Promise((res) => setTimeout(res, wait));
   }
 }
+
+// ---- Presentation check (0.2) ----
+//
+// The Agent checks the file on the laptop that will show it: fonts, videos,
+// hidden slides, newer PowerPoint features, the slide shape against the
+// displays. Each finding says its level in words, not only in colour; a fix
+// works on a copy or installs a font for this user only.
+
+let checkFn = null;      // (cmd, args) => Promise<{data} | {code, err}>
+let checkCanFix = () => false;
+let checkOpen = null;    // (path) => open the copy
+let checkErr = (r) => r.code;
+let lastCheck = null, lastErr = null, checkBusy = false;
+
+const escH = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const LV = { bad: "✕", warn: "⚠", info: "ℹ", ok: "✓" };
+
+export function initCheck(run, canFix, open, errText) {
+  checkFn = run;
+  if (canFix) checkCanFix = canFix;
+  checkOpen = open;
+  if (errText) checkErr = errText;
+  $("chkClose").onclick = () => { $("checkBox").hidden = true; lastCheck = lastErr = null; };
+  $("chkList").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-fix]");
+    if (b && lastCheck) runCheck(lastCheck.path, b.dataset.fix);
+  });
+  $("chkFixed").addEventListener("click", (e) => {
+    if (e.target.closest("button[data-open]") && lastCheck && checkOpen) checkOpen(lastCheck.path);
+  });
+}
+
+// runCheck checks path, or applies the fix of one item and checks again.
+export async function runCheck(path, item) {
+  if (!checkFn || checkBusy) return;
+  checkBusy = true;
+  lastErr = null;
+  $("checkBox").hidden = false;
+  $("chkFile").textContent = path.split("/").pop();
+  $("chkSum").textContent = T(item ? "fixing" : "checking");
+  $("chkList").querySelectorAll("button").forEach((b) => (b.disabled = true));
+  if (!item) { $("chkList").innerHTML = ""; $("chkFixed").hidden = true; }
+  const r = await checkFn(item ? "file.fix" : "file.check", item ? { path, item } : { path });
+  checkBusy = false;
+  if (!r || r.code) { lastErr = r || { code: "LINK" }; if (!item) lastCheck = null; drawCheck(); return; }
+  lastCheck = r.data;
+  drawCheck();
+  $("checkBox").scrollIntoView?.({ block: "nearest", behavior: "smooth" });
+}
+
+function itemText(it) {
+  const a = it.args || [];
+  let s = it.code === "PAGES" && !a[1] ? T("chk_PAGES_N", a[0]) : T("chk_" + it.code, ...a);
+  if (it.code === "FONT_MISSING" && a[1]) s += " " + T("chk_FONT_FILE", a[1]);
+  if (it.code === "VIDEO_MISSING") s += " " + T(a[2] ? "chk_VIDEO_FOUND" : "chk_VIDEO_SEND");
+  return s;
+}
+
+function drawCheck() {
+  const c = lastCheck;
+  if (lastErr) {
+    $("chkSum").textContent = checkErr(lastErr) || lastErr.code;
+    if (!c) return;
+  }
+  if (!c) return;
+  $("chkFile").textContent = c.path.split("/").pop();
+  const bad = c.items.filter((i) => i.level === "bad").length;
+  const warn = c.items.filter((i) => i.level === "warn").length;
+  if (!lastErr) $("chkSum").textContent = bad || warn ? T("chkSummary", bad, warn) : T("chkClean");
+  const fix = checkCanFix();
+  $("chkList").innerHTML = c.items.map((it) => `<li class="lv-${it.level}">
+      <span class="lv"><span aria-hidden="true">${LV[it.level] || ""}</span> ${escH(T("lv_" + it.level))}</span>
+      <span class="what">${escH(itemText(it))}</span>
+      ${it.fix && fix ? `<button class="btn small" type="button" data-fix="${escH(it.id)}">${escH(T("fix_" + it.fix))}</button>` : ""}
+    </li>`).join("");
+  const f = $("chkFixed");
+  f.hidden = !c.fixed;
+  if (c.fixed) {
+    f.innerHTML = /\.(pptx|ppt|odp|pdf|key)$/i.test(c.fixed)
+      ? `${escH(T("fixedCopy", c.fixed))} ${checkOpen && fix ? `<button class="btn small primary" type="button" data-open="1">${escH(T("openPres"))}</button>` : ""}`
+      : escH(T("fixedFont", c.fixed));
+  }
+}
+
+// The language changed: redraw the words.
+export function redrawCheck() { if (lastCheck || lastErr) drawCheck(); }
