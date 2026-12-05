@@ -117,3 +117,26 @@ async function render() {
   try { await renderTask.promise; } catch {}
   renderTask = null;
 }
+
+// thumb draws page n small, off screen, for the Controller's next-slide
+// picture, and returns it as a JPEG data URL ("" when it cannot).
+export async function thumb(n, width) {
+  try {
+    if (!doc && loading) await loading;
+    if (!doc || n < 1 || n > doc.numPages) return "";
+    const p = await doc.getPage(n);
+    const base = p.getViewport({ scale: 1 });
+    const vp = p.getViewport({ scale: width / base.width });
+    const c = document.createElement("canvas");
+    c.width = Math.floor(vp.width);
+    c.height = Math.floor(vp.height);
+    const ctx = c.getContext("2d");
+    ctx.fillStyle = "#fff"; // a PDF page without a background is white, not black
+    ctx.fillRect(0, 0, c.width, c.height);
+    await p.render({ canvasContext: ctx, viewport: vp }).promise;
+    return c.toDataURL("image/jpeg", 0.75);
+  } catch (e) {
+    console.error("pdf thumb", e);
+    return "";
+  }
+}

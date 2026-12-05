@@ -180,6 +180,22 @@
               <button class="btn" id="bClose" data-i18n="closeFile"></button>
             </div>
           </div>
+          <div class="stage">
+            <div class="talk">
+              <span class="small muted" data-i18n="talkTime"></span>
+              <span class="timer num" id="tClock" role="timer">20:00</span>
+              <span class="tnote small" id="tNote"></span>
+              <span class="grow"></span>
+              <label class="small muted"><input id="tMin" type="number" min="1" max="600" inputmode="numeric" style="max-width:76px"><span data-i18n="tMinutes"></span></label>
+              <button class="btn small primary" id="tStart" type="button"></button>
+              <button class="btn small" id="tReset" type="button" data-i18n="tReset"></button>
+            </div>
+            <div class="preview" id="pvBox" hidden>
+              <figure><figcaption><span data-i18n="pvNow"></span> <span id="pvNowNo" class="num"></span></figcaption><img id="pvNow" alt=""></figure>
+              <figure><figcaption><span data-i18n="pvNext"></span> <span id="pvNextNo" class="num"></span></figcaption><img id="pvNext" alt=""><div id="pvEnd" class="small muted" data-i18n="pvEnd" hidden></div></figure>
+              <div class="notes"><div class="small muted" data-i18n="notes"></div><div id="pvNotes"></div></div>
+            </div>
+          </div>
           <p class="small muted" data-i18n="keysHint" style="margin-top:12px"></p>
           <div id="cmdMsg" class="msg err" hidden></div>
         </section>

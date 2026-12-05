@@ -1,11 +1,14 @@
 package main
 
 import (
+	"encoding/base64"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"sync"
 	"time"
 
@@ -199,6 +202,8 @@ type viewer struct {
 	slides int
 	state  string
 	shown  bool
+
+	thumbs map[string]chan []byte // slide pictures the page is drawing, by request id
 }
 
 func (v *viewer) opener() pres.Opener {
@@ -324,6 +329,62 @@ func (a *App) ViewerReport(slide, slides int) {
 	v.mu.Unlock()
 	if ag != nil {
 		ag.Changed() // push n/N to the Controllers now
+	}
+}
+
+// Preview asks the page to draw page n of the PDF small, for the
+// Controller's next-slide picture. A PDF has no speaker notes.
+func (v *viewer) Preview(n int) (proto.Preview, error) {
+	id := fmt.Sprintf("%d-%d", n, time.Now().UnixNano())
+	ch := make(chan []byte, 1)
+	v.mu.Lock()
+	if v.file == "" {
+		v.mu.Unlock()
+		return proto.Preview{}, pres.Errf(proto.ErrBadRequest, "no presentation is open")
+	}
+	if v.thumbs == nil {
+		v.thumbs = map[string]chan []byte{}
+	}
+	v.thumbs[id] = ch
+	v.mu.Unlock()
+	defer func() {
+		v.mu.Lock()
+		delete(v.thumbs, id)
+		v.mu.Unlock()
+	}()
+	v.app.emit("viewer:thumb", map[string]any{"id": id, "slide": n, "width": proto.PreviewWidth})
+	select {
+	case b := <-ch:
+		if len(b) == 0 {
+			return proto.Preview{}, pres.Errf(proto.ErrIO, "the viewer could not draw the slide")
+		}
+		return proto.Preview{Image: b, Mime: "image/jpeg"}, nil
+	case <-time.After(10 * time.Second):
+		return proto.Preview{}, pres.Errf(proto.ErrIO, "the viewer did not draw the slide in time")
+	}
+}
+
+// ViewerThumb is the page handing back a slide it drew for Preview, as a
+// JPEG data URL ("" when it could not).
+func (a *App) ViewerThumb(id, dataURL string) {
+	a.mu.Lock()
+	v := a.viewer
+	a.mu.Unlock()
+	if v == nil {
+		return
+	}
+	var b []byte
+	if i := strings.Index(dataURL, ";base64,"); i > 0 && strings.HasPrefix(dataURL, "data:image/jpeg") {
+		b, _ = base64.StdEncoding.DecodeString(dataURL[i+8:])
+	}
+	v.mu.Lock()
+	ch := v.thumbs[id]
+	v.mu.Unlock()
+	if ch != nil {
+		select {
+		case ch <- b:
+		default:
+		}
 	}
 }
 

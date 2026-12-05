@@ -68,6 +68,11 @@ func (f *fakeDriver) Status() pres.Status {
 	return pres.Status{Slide: f.slide, Slides: f.n, State: f.state}
 }
 
+// Preview draws nothing but numbers the notes, as PowerPoint would give them.
+func (f *fakeDriver) Preview(n int) (proto.Preview, error) {
+	return proto.Preview{Image: []byte("jpeg"), Mime: "image/jpeg", Notes: fmt.Sprintf("Σημειώσεις %d", n)}, nil
+}
+
 type agentUI struct {
 	grant proto.Role
 	mu    sync.Mutex
@@ -240,6 +245,16 @@ func TestOperatorFlow(t *testing.T) {
 		t.Fatalf("state %+v", st)
 	}
 	_ = fd
+	// The next slide and its notes, while the show runs.
+	raw, err = c.Call(id, proto.CmdSlidePreview, proto.SlideArgs{Slide: 8})
+	var pv proto.Preview
+	json.Unmarshal(raw, &pv)
+	if err != nil || pv.Slide != 8 || pv.Notes != "Σημειώσεις 8" || string(pv.Image) != "jpeg" {
+		t.Fatalf("preview %+v %v", pv, err)
+	}
+	if _, err := c.Call(id, proto.CmdSlidePreview, proto.SlideArgs{Slide: 13}); codeOf(err) != proto.ErrBadRequest {
+		t.Fatalf("preview past the end: %v", err)
+	}
 	// The open file cannot be deleted.
 	if _, err := c.Call(id, proto.CmdFileDelete, proto.PathArgs{Path: final}); codeOf(err) != proto.ErrInUse {
 		t.Fatalf("delete in use: %v", err)
@@ -274,6 +289,9 @@ func TestSecretariatLimits(t *testing.T) {
 	}
 	if _, err := c.Call(id, proto.CmdPresNext, nil); codeOf(err) != proto.ErrNotAllowed {
 		t.Fatalf("secretariat drove slides: %v", err)
+	}
+	if _, err := c.Call(id, proto.CmdSlidePreview, proto.SlideArgs{Slide: 1}); codeOf(err) != proto.ErrNotAllowed {
+		t.Fatalf("secretariat saw slides: %v", err)
 	}
 	if _, err := c.Call(id, proto.CmdFileMkdir, proto.PathArgs{Path: "Αίθουσα Α/Δευτέρα"}); err != nil {
 		t.Fatal(err)

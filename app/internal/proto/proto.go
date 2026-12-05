@@ -51,6 +51,9 @@ const (
 	CmdPresBlack   = "pres.black"
 	CmdPresEnd     = "pres.end"
 	CmdPresClose   = "pres.close"
+	// CmdSlidePreview asks for a slide's picture and speaker notes (0.1.2):
+	// the Controller shows the next slide and the notes of this one.
+	CmdSlidePreview = "slide.preview"
 )
 
 // Error codes. The Controller shows each one as a sentence and what to do.
@@ -125,7 +128,7 @@ func Allowed(r Role, cmd string) bool {
 	case CmdPing, CmdStateGet, CmdFileList, CmdFileOffer, CmdFileChunk, CmdFileDone,
 		CmdFileGet, CmdFileMkdir, CmdFileRename, CmdFileDelete:
 		return r.Valid() // the secretariat may not rename or delete a file in use; the Agent checks that
-	case CmdControlTake, CmdControlFree:
+	case CmdControlTake, CmdControlFree, CmdSlidePreview:
 		return r == RoleOperator || r == RoleSupervisor
 	}
 	if IsPres(cmd) {
@@ -269,6 +272,25 @@ type GotoArgs struct {
 type BlackArgs struct {
 	On bool `json:"on"`
 }
+
+// SlideArgs names one slide, from 1.
+type SlideArgs struct {
+	Slide int `json:"slide"`
+}
+
+// Preview is one slide as the Controller shows it: a small picture (JPEG or
+// PNG, Mime says which; empty when the application cannot make one) and the
+// speaker notes (empty when there are none or the application cannot read
+// them).
+type Preview struct {
+	Slide int    `json:"slide"`
+	Image []byte `json:"image,omitempty"` // base64 in JSON
+	Mime  string `json:"mime,omitempty"`
+	Notes string `json:"notes,omitempty"`
+}
+
+// PreviewWidth is the width in pixels of a preview picture.
+const PreviewWidth = 480
 
 type PingArgs struct {
 	T0 int64 `json:"t0"`

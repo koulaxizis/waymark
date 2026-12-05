@@ -62,6 +62,13 @@ try {
   await page.click("#bNext");
   await page.waitForFunction(() => document.getElementById("cSlide").textContent === "2 / 5", null, { timeout: 10000 });
   const slide = await page.textContent("#cSlide");
+  // The slide now and the next one, with the notes of this one (Β2).
+  await page.waitForFunction(() => document.getElementById("pvNotes").textContent === "Notes for slide 2" && document.getElementById("pvNextNo").textContent === "3", null, { timeout: 10000 });
+  const notes = await page.textContent("#pvNotes");
+  // The talk timer counts down (Β1).
+  await page.click("#tStart");
+  await page.waitForFunction(() => document.getElementById("tClock").textContent !== "20:00", null, { timeout: 5000 });
+  const timer = await page.textContent("#tClock");
   await shot("5-pres");
   // A reload drops the link; the page comes back by itself with the key it
   // kept, no QR, and the presenter still holds the control.
@@ -76,7 +83,7 @@ try {
   await shot("6-resumed");
   // Every direct way gone: the page knows only an address that never
   // answers, so it comes back over the relay.
-  let relayed = "";
+  let relayed = "", relayNotes = "";
   if (process.env.WM_RELAY_URL) {
     await page.evaluate(() => {
       const r = JSON.parse(localStorage.getItem("wm.resume"));
@@ -92,9 +99,11 @@ try {
     await page.click("#bNext");
     await page.waitForFunction(() => document.getElementById("cSlide").textContent === "4 / 5", null, { timeout: 10000 });
     relayed = await page.textContent("#cSlide");
+    await page.waitForFunction(() => document.getElementById("pvNotes").textContent === "Notes for slide 4", null, { timeout: 15000 });
+    relayNotes = await page.textContent("#pvNotes");
     await shot("7-relay");
   }
-  log(JSON.stringify({ SAS: sas, Slide: slide, Resumed: resumed, Relayed: relayed }));
+  log(JSON.stringify({ SAS: sas, Slide: slide, Resumed: resumed, Relayed: relayed, Notes: notes, RelayNotes: relayNotes, Timer: timer }));
 } finally {
   await browser.close();
 }

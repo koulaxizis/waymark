@@ -2,6 +2,7 @@ package pres
 
 import (
 	"fmt"
+	"os"
 	"runtime"
 	"strings"
 	"sync"
@@ -303,4 +304,147 @@ func (d *ppDriver) Status() Status {
 		return nil
 	})
 	return st
+}
+
+const (
+	msoPlaceholder    = 14
+	ppPlaceholderBody = 2
+	maxNotes          = 8000
+)
+
+// disp gets an object property or calls a method that returns one.
+func disp(o *ole.IDispatch, name string, args ...any) (*ole.IDispatch, error) {
+	v, err := oleutil.CallMethod(o, name, args...)
+	if err != nil {
+		v, err = oleutil.GetProperty(o, name, args...)
+	}
+	if err != nil {
+		return nil, err
+	}
+	d := v.ToIDispatch()
+	if d == nil {
+		return nil, fmt.Errorf("%s: not an object", name)
+	}
+	return d, nil
+}
+
+// Preview exports slide n as a small JPEG and reads its speaker notes.
+// Slide.Export draws the slide without touching the running show.
+func (d *ppDriver) Preview(n int) (proto.Preview, error) {
+	var p proto.Preview
+	err := d.call(func() error {
+		slides, err := disp(d.pres, "Slides")
+		if err != nil {
+			return err
+		}
+		defer slides.Release()
+		if c := d.count(); n > c {
+			return Errf(proto.ErrBadRequest, fmt.Sprintf("the presentation has %d slides", c))
+		}
+		slide, err := disp(slides, "Item", n)
+		if err != nil {
+			return err
+		}
+		defer slide.Release()
+		w, h := proto.PreviewWidth, proto.PreviewWidth*9/16
+		if ps, err := disp(d.pres, "PageSetup"); err == nil {
+			sw, e1 := oleutil.GetProperty(ps, "SlideWidth")
+			sh, e2 := oleutil.GetProperty(ps, "SlideHeight")
+			if e1 == nil && e2 == nil {
+				if fw, fh := toFloat(sw.Value()), toFloat(sh.Value()); fw > 0 && fh > 0 {
+					h = int(float64(w) * fh / fw)
+				}
+			}
+			ps.Release()
+		}
+		if f, err := os.CreateTemp("", "waymark-slide-*.jpg"); err == nil {
+			name := f.Name()
+			f.Close()
+			if _, err := oleutil.CallMethod(slide, "Export", name, "JPG", w, h); err == nil {
+				if b, err := os.ReadFile(name); err == nil && len(b) > 0 {
+					p.Image, p.Mime = b, "image/jpeg"
+				}
+			}
+			os.Remove(name)
+		}
+		p.Notes = notesOf(slide)
+		return nil
+	})
+	return p, err
+}
+
+// notesOf reads the body placeholder of the slide's notes page.
+func notesOf(slide *ole.IDispatch) string {
+	np, err := disp(slide, "NotesPage")
+	if err != nil {
+		return ""
+	}
+	defer np.Release()
+	shapes, err := disp(np, "Shapes")
+	if err != nil {
+		return ""
+	}
+	defer shapes.Release()
+	cnt, err := oleutil.GetProperty(shapes, "Count")
+	if err != nil {
+		return ""
+	}
+	for i := 1; i <= int(cnt.Val); i++ {
+		sh, err := disp(shapes, "Item", i)
+		if err != nil {
+			continue
+		}
+		text := func() string {
+			defer sh.Release()
+			if t, err := oleutil.GetProperty(sh, "Type"); err != nil || t.Val != msoPlaceholder {
+				return ""
+			}
+			pf, err := disp(sh, "PlaceholderFormat")
+			if err != nil {
+				return ""
+			}
+			pt, err := oleutil.GetProperty(pf, "Type")
+			pf.Release()
+			if err != nil || pt.Val != ppPlaceholderBody {
+				return ""
+			}
+			tf, err := disp(sh, "TextFrame")
+			if err != nil {
+				return ""
+			}
+			defer tf.Release()
+			tr, err := disp(tf, "TextRange")
+			if err != nil {
+				return ""
+			}
+			defer tr.Release()
+			v, err := oleutil.GetProperty(tr, "Text")
+			if err != nil {
+				return ""
+			}
+			return v.ToString()
+		}()
+		if text != "" {
+			text = strings.TrimSpace(strings.NewReplacer("\r\n", "\n", "\r", "\n", "\v", "\n").Replace(text))
+			if r := []rune(text); len(r) > maxNotes {
+				text = string(r[:maxNotes]) + "…"
+			}
+			return text
+		}
+	}
+	return ""
+}
+
+func toFloat(v any) float64 {
+	switch x := v.(type) {
+	case float32:
+		return float64(x)
+	case float64:
+		return x
+	case int32:
+		return float64(x)
+	case int64:
+		return float64(x)
+	}
+	return 0
 }

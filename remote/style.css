@@ -183,3 +183,19 @@ details.more .menu .btn { justify-content: flex-start; text-align: left; }
   .act .btn, details.more > summary.btn { min-width: 44px; min-height: 44px; }
   details.more .menu .btn { min-height: 44px; }
 }
+
+/* Presenter helpers (stage.js): talk timer, slide now and next, notes. */
+.stage { margin-top: 16px; display: grid; gap: 12px; }
+.talk { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-raised); }
+.talk .timer { font-size: 34px; font-weight: 700; min-width: 4.5ch; color: var(--text); }
+.talk .timer.warn { color: var(--warning); }
+.talk .timer.over { color: var(--error); }
+.talk .tnote { font-weight: 600; }
+.talk label { display: inline-flex; align-items: center; gap: 6px; }
+.talk .grow { flex: 1; }
+.preview { display: grid; gap: 12px; grid-template-columns: 1fr 1fr; }
+.preview figure { margin: 0; min-width: 0; }
+.preview figcaption { font-size: 13px; color: var(--text-secondary); margin-bottom: 4px; }
+.preview img { display: block; width: 100%; height: auto; border-radius: 6px; border: 1px solid var(--border); background: #fff; }
+.preview .notes { grid-column: 1 / -1; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 40vh; overflow: auto; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; font-size: 17px; line-height: 1.5; }
+@media (max-width: 420px) { .talk .timer { font-size: 30px; } }

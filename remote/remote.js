@@ -10,6 +10,7 @@
 // reload, a new address) comes back without a new QR (Proposal 13).
 import { T, setLang, lang, applyI18n, errText } from "./i18n.js";
 import { Sha256 } from "./sha256.js";
+import { initTimer, redrawTimer, initPreview, updatePreview } from "./stage.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -74,6 +75,7 @@ function initChrome() {
     applyI18n();
     $("btnLang").textContent = lang() === "el" ? "EN" : "EL";
     if (agent) renderLive();
+    if (wired) redrawTimer();
   };
   relabel();
   $("btnLang").onclick = () => { setLang(lang() === "el" ? "en" : "el"); store.set("lang", lang()); relabel(); };
@@ -783,6 +785,7 @@ function renderLive() {
   $("cSlide").textContent = slideText(s);
   document.querySelectorAll("#panePres .pad button").forEach((b) => (b.disabled = !holder));
   $("bBlack").textContent = s.status === "black" ? T("unblack") : T("black");
+  updatePreview(s, canPres);
   renderTop();
   if (!$("paneFiles").hidden) renderFiles();
 }
@@ -827,6 +830,11 @@ function wireLive() {
   $("tabPres").onclick = () => tab("pres");
   $("tabFiles").onclick = () => { tab("files"); loadFiles(); };
   const cmd = (c, args) => async () => handle(await call(c, args));
+  initTimer();
+  initPreview(async (n) => {
+    const r = await call("slide.preview", { slide: n }, 20000);
+    return r.t === "ok" ? r.data : { code: r.code };
+  });
   $("bPrev").onclick = cmd("pres.prev");
   $("bNext").onclick = cmd("pres.next");
   $("bStart").onclick = cmd("pres.start");

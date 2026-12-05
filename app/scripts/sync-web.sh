@@ -4,7 +4,7 @@
 set -e
 root=$(cd "$(dirname "$0")/../.." && pwd)
 src="$root/app/cmd/waymark-remote/frontend"
-for f in i18n.js style.css palette.css; do
+for f in i18n.js style.css palette.css stage.js; do
   if [ "$1" = "--check" ]; then
     cmp -s "$src/$f" "$root/remote/$f" || { echo "remote/$f differs from the app copy: run app/scripts/sync-web.sh" >&2; exit 1; }
   else

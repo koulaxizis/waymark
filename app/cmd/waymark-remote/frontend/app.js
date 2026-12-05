@@ -2,6 +2,7 @@
 // Wails bindings (window.go.main.App) and events (window.runtime).
 import { T, setLang, lang, applyI18n, errText } from "./i18n.js";
 import * as viewer from "./viewer.js";
+import { initTimer, redrawTimer, initPreview, updatePreview } from "./stage.js";
 
 const go = () => window.go.main.App;
 const on = (name, fn) => window.runtime.EventsOn(name, fn);
@@ -177,6 +178,7 @@ function initAgent() {
   viewer.init({ report: (n, total) => go().ViewerReport(n, total), localEnd: () => go().ViewerLocalEnd() });
   on("viewer:open", (m) => viewer.open("/viewer/file?t=" + m.t));
   on("viewer:cmd", (m) => viewer.command(m.cmd, m.slide));
+  on("viewer:thumb", async (m) => go().ViewerThumb(m.id, await viewer.thumb(m.slide, m.width)));
   go().AgentState().then((s) => { aState = s; renderAgentState(); });
   loadAgentFiles();
   setInterval(loadAgentFiles, 5000);
@@ -394,7 +396,14 @@ function initController() {
   refreshLabels = () => {
     $("modeLabel").textContent = T("role_" + info.config.role) + " · " + (info.config.name || "");
     renderAgents();
+    redrawTimer();
   };
+  initTimer();
+  initPreview(async (n) => {
+    if (!selected) return { code: "LINK" };
+    const r = await go().CtrlCall(selected, "slide.preview", { slide: n });
+    return r && r.code ? { code: r.code } : r.data;
+  });
   refreshLabels();
   go().CtrlCodes().then(renderCodes);
   on("ctrl:codes", (c) => { renderCodes(c); $("sasBox").hidden = true; });
@@ -537,6 +546,7 @@ function renderPanel() {
   $("cSlide").textContent = slideText(s);
   document.querySelectorAll("#panePres .pad button").forEach((b) => (b.disabled = !a.online || !a.holder));
   $("bBlack").textContent = s.status === "black" ? T("unblack") : T("black");
+  updatePreview({ ...s, file: s.file ? a.id + "/" + s.file : "" }, canPres && a.online);
 }
 
 function tab(which) {
