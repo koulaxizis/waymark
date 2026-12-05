@@ -2,7 +2,9 @@
 // screen. The Agent drives it with commands; it reports n/N back.
 import * as pdfjs from "./vendor/pdfjs/pdf.min.mjs";
 
-pdfjs.GlobalWorkerOptions.workerSrc = "./vendor/pdfjs/pdf.worker.min.mjs";
+// Paths are taken from this module, so Agent Lite (remote/lite/) can load it too.
+const here = (p) => new URL(p, import.meta.url).href;
+pdfjs.GlobalWorkerOptions.workerSrc = here("./vendor/pdfjs/pdf.worker.min.mjs");
 
 let doc = null;
 let page = 1;
@@ -35,9 +37,9 @@ export async function open(url) {
   close();
   const task = (loading = pdfjs.getDocument({
       url,
-      cMapUrl: "./vendor/pdfjs/cmaps/",
+      cMapUrl: here("./vendor/pdfjs/cmaps/"),
       cMapPacked: true,
-      standardFontDataUrl: "./vendor/pdfjs/standard_fonts/",
+      standardFontDataUrl: here("./vendor/pdfjs/standard_fonts/"),
       isEvalSupported: false,
     }).promise);
   try {

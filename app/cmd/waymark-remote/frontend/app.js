@@ -415,7 +415,8 @@ function initController() {
   });
   refreshLabels();
   go().CtrlCodes().then(renderCodes);
-  on("ctrl:codes", (c) => { renderCodes(c); $("sasBox").hidden = true; });
+  renderLite();
+  on("ctrl:codes", (c) => { renderCodes(c); renderLite(); $("sasBox").hidden = true; });
   on("ctrl:sas", (m) => {
     $("sasNum").textContent = m.sas;
     $("sasBox").hidden = false;
@@ -434,6 +435,7 @@ function initController() {
   on("ctrl:refresh", (id) => id === selected && loadFiles());
   on("ctrl:drop", (paths) => selected && go().CtrlUploadPaths(selected, paths, curDir));
   $("btnNewCode").onclick = () => go().CtrlNewCode();
+  $("btnNewLite").onclick = () => go().CtrlNewLiteCode();
   $("btnTake").onclick = async () => { const r = await go().CtrlCall(selected, "control.take", null); handle(r); };
   $("btnRelease").onclick = async () => { const r = await go().CtrlCall(selected, "control.release", null); handle(r); };
   $("tabPres").onclick = () => tab("pres");
@@ -528,6 +530,14 @@ function renderCodes(codes) {
   $("bigCode").textContent = pick.short;
   $("codeIface").textContent = `${pick.iface} · ${pick.ip}`;
   $("codesAlt").innerHTML = codes.map((c) => `<div><b>${esc(c.iface)}</b> ${esc(c.ip)}<br><span class="num">${esc(c.short)}</span> · <span class="num muted">${esc(c.long)}</span></div>`).join("");
+}
+
+// Agent Lite: the code a browser-only laptop types at waymarked.site/remote/lite/.
+async function renderLite() {
+  const code = await go().CtrlLiteCode();
+  $("liteCode").textContent = code || "";
+  $("liteNone").hidden = !!code;
+  $("btnNewLite").hidden = !code;
 }
 
 function renderAgents() {

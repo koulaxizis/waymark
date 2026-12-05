@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="el" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' wss: ws: blob:; font-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="theme-color" content="#090e0e">
+<title>Waymark Agent Lite</title>
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../palette.css">
+<link rel="stylesheet" href="../style.css">
+<style>
+  .web { max-width: 680px; margin: 0 auto; padding: 16px; }
+  .web .card + .card { margin-top: 16px; }
+  .web .steps { margin: 0 0 12px; padding-left: 20px; }
+  .web .steps li { margin: 4px 0; }
+  .kv { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; margin: 8px 0 0; }
+  .kv dt { color: var(--text-secondary); }
+  .kv dd { margin: 0; overflow-wrap: anywhere; }
+  .web footer { margin-top: 20px; text-align: center; }
+  #viewer { position: fixed; inset: 0; background: #000; z-index: 50; display: grid; place-items: center; }
+  #viewer canvas { max-width: 100vw; max-height: 100vh; }
+  #viewer .black { position: absolute; inset: 0; background: #000; }
+  #viewer .hint { position: absolute; bottom: 8px; right: 12px; color: #777; font-size: 12px; }
+</style>
+<script type="module" src="lite.js"></script>
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30" fill="currentColor"/><path d="M32 14C24 14 18 20 18 28c0 10 14 24 14 24s14-14 14-24c0-8-6-14-14-14z" fill="none" stroke="var(--bg)" stroke-width="3.5" stroke-linejoin="round"/><circle cx="32" cy="28" r="4.5" fill="var(--bg)"/></svg>
+    <span>Waymark Agent Lite</span>
+  </div>
+  <span class="spacer"></span>
+  <span id="topStatus"></span>
+  <button id="btnLang" class="btn ghost lang" type="button">EN</button>
+  <button id="btnTheme" class="btn ghost" type="button" data-i18n-title="theme" aria-label="Theme">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+  </button>
+</header>
+
+<main class="web">
+  <section id="sOld" hidden>
+    <div class="card">
+      <h2 data-l="oldTitle"></h2>
+      <p data-l="oldLead"></p>
+    </div>
+  </section>
+
+  <!-- 1. Code and relay -->
+  <section id="sSetup" hidden>
+    <div class="card">
+      <h2 data-l="setupTitle"></h2>
+      <ol class="steps"><li data-l="step1"></li><li data-l="step2"></li><li data-l="step3"></li></ol>
+      <label class="field"><span data-l="liteCode"></span>
+        <input id="codeIn" type="text" autocomplete="off" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX" style="font-family:ui-monospace,Consolas,monospace;letter-spacing:.05em"></label>
+      <label class="field"><span data-i18n="nameLabel"></span>
+        <input id="nameIn" type="text" maxlength="60" autocomplete="off"></label>
+      <label class="field"><span data-i18n="relayUrl"></span>
+        <input id="relayUrlIn" type="url" placeholder="https://waymark-relay.example.workers.dev" autocomplete="off" spellcheck="false"></label>
+      <label class="field"><span data-i18n="relayKey"></span>
+        <input id="relayKeyIn" type="password" autocomplete="off" spellcheck="false"></label>
+      <p class="small muted" data-l="relayWhy"></p>
+      <div class="row end"><button id="btnPair" class="btn primary" type="button" data-l="connect"></button></div>
+      <div id="setupMsg" class="msg err" hidden></div>
+    </div>
+  </section>
+
+  <!-- 2. Check number -->
+  <section id="sSas" hidden>
+    <div class="card">
+      <h2 data-l="sasTitle"></h2>
+      <p id="sasLead"></p>
+      <div id="sasNum" class="sas num"></div>
+      <p class="small muted" data-l="sasHint"></p>
+      <div class="small muted" data-i18n="roleLead" style="margin-bottom:6px"></div>
+      <div class="roles" role="radiogroup" id="roleBox">
+        <label><input type="radio" name="role" value="supervisor"><span data-i18n="role_supervisor"></span></label>
+        <label><input type="radio" name="role" value="operator"><span data-i18n="role_operator"></span></label>
+        <label><input type="radio" name="role" value="secretariat"><span data-i18n="role_secretariat"></span></label>
+      </div>
+      <div class="row end">
+        <button id="btnReject" class="btn" type="button" data-l="reject"></button>
+        <button id="btnAccept" class="btn primary" type="button" data-l="accept"></button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. Live -->
+  <section id="sLive" hidden>
+    <div class="card">
+      <h2 id="liveTitle"></h2>
+      <div id="liveState" class="msg info"></div>
+      <dl class="kv small">
+        <dt data-l="kvLink"></dt><dd id="kvLink"></dd>
+        <dt data-l="kvRole"></dt><dd id="kvRole"></dd>
+        <dt data-l="kvFile"></dt><dd id="kvFile" class="num"></dd>
+      </dl>
+    </div>
+    <div class="card">
+      <h3 data-l="folderTitle"></h3>
+      <p class="small muted" data-l="folderLead"></p>
+      <p id="folderName" class="num"></p>
+      <div class="row">
+        <button id="btnFolder" class="btn" type="button" data-l="folderPick"></button>
+        <button id="btnFolderAgain" class="btn primary" type="button" data-l="folderAgain" hidden></button>
+      </div>
+      <div id="folderMsg" class="msg err" hidden></div>
+    </div>
+    <div class="card">
+      <h3 data-l="showTitle"></h3>
+      <p class="small muted" data-l="showLead"></p>
+      <div class="row end"><button id="btnForget" class="btn danger" type="button" data-l="forget"></button></div>
+    </div>
+  </section>
+
+  <footer class="small muted"><a href="../../privacy/" data-l="privacy"></a></footer>
+</main>
+
+<div id="viewer" hidden>
+  <canvas id="vCanvas"></canvas>
+  <div class="black" id="vBlack" hidden></div>
+  <div class="hint" id="vHint"></div>
+</div>
+</body>
+</html>
