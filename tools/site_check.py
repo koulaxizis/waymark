@@ -115,7 +115,8 @@ def main():
         f.write("\n".join(lines) + "\n")
         if failures:
             f.write("\n## Failures\n\n" + "\n".join(f"- {x}" for x in failures) + "\n")
-    print(open(report, encoding="utf-8").read())
+    with open(report, encoding="utf-8") as f:
+        print(f.read())
     sys.exit(1 if failures else 0)
 
 
