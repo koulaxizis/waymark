@@ -35,7 +35,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          status=$(gh api "repos/${GITHUB_REPOSITORY}/pages/builds/latest" --jq .status)
+          # A build still running is not a failure: wait up to 5 minutes for it.
+          for i in $(seq 1 10); do
+            status=$(gh api "repos/${GITHUB_REPOSITORY}/pages/builds/latest" --jq .status)
+            case "${status}" in queued|building) sleep 30 ;; *) break ;; esac
+          done
           echo "- Pages build: ${status}" >> site-check.md
           test "${status}" = "built"
       - name: Report a failure as an issue
