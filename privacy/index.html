@@ -28,6 +28,10 @@
 <meta property="og:image:height" content="630">
 <meta property="og:locale" content="en_US">
 <meta property="og:locale:alternate" content="el_GR">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Waymark privacy">
+<meta name="twitter:description" content="No accounts, no cookies, no analytics. The few times data leaves your device, and what happens then.">
+<meta name="twitter:image" content="https://waymarked.site/og-image.png">
 
 <script>
   /* Runs before first paint so the chosen language and theme never flash. */
@@ -70,6 +74,7 @@
   .brand:hover { color: var(--text); }
   .brand svg { width: 2rem; height: 2rem; flex: none; }
   .controls { display: flex; gap: .5rem; }
+  @media (max-width: 24rem) { .bar { flex-wrap: wrap; gap: .5rem; } .controls { gap: .375rem; } .controls .btn { padding: 0 .625rem; } }
   .btn {
     display: inline-flex; align-items: center; justify-content: center; gap: .375rem;
     min-height: 2.75rem; padding: 0 .875rem;

@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Waymark: free, open-source tools for AV and conferences</title>
-<meta name="description" content="Waymark is a free, open-source (MIT) suite of lightweight tools for sound engineering, AV and conferences. Portable, local and offline, with no installation, accounts or cloud server needed. First tool: Waymark Remote. In testing, no stable release yet.">
+<meta name="description" content="Free, open-source (MIT) tools for sound engineering, AV and conferences. Portable, local and offline: no installation, accounts or cloud server. In testing.">
 <meta name="robots" content="index, follow, max-image-preview:large">
 <meta name="author" content="Christos Koulaxizis">
 <meta name="theme-color" content="#090e0e" media="(prefers-color-scheme: dark)">
@@ -105,6 +105,7 @@
   .brand { display: flex; align-items: center; gap: .625rem; font-weight: 700; font-size: 1.125rem; letter-spacing: .01em; }
   .brand svg { width: 2rem; height: 2rem; flex: none; }
   .controls { display: flex; gap: .5rem; }
+  @media (max-width: 24rem) { .bar { flex-wrap: wrap; gap: .5rem; } .controls { gap: .375rem; } .controls .btn { padding: 0 .625rem; } }
   .btn {
     display: inline-flex; align-items: center; gap: .375rem;
     min-height: 2.75rem; padding: 0 .875rem;

@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Support Waymark</title>
-<meta name="description" content="Waymark is free and open source (MIT) and stays that way. Three optional ways to support it: merch from the Glarolykoi shop, a one-time donation, or hiring Christos Koulaxizis. Nothing is unlocked.">
+<meta name="description" content="Waymark is free and open source (MIT) and stays that way. Support it, if you like, with merch, a one-time donation or by hiring Christos. Nothing is unlocked.">
 <meta name="robots" content="index, follow">
 <meta name="author" content="Christos Koulaxizis">
 <meta name="theme-color" content="#090e0e" media="(prefers-color-scheme: dark)">
@@ -28,6 +28,10 @@
 <meta property="og:image:height" content="630">
 <meta property="og:locale" content="en_US">
 <meta property="og:locale:alternate" content="el_GR">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Support Waymark">
+<meta name="twitter:description" content="Waymark is free and stays free. Merch, a one-time donation or hiring me: optional ways to give something back.">
+<meta name="twitter:image" content="https://waymarked.site/og-image.png">
 
 <script>
   /* Runs before first paint so the chosen language and theme never flash. */
@@ -70,6 +74,7 @@
   .brand:hover { color: var(--text); }
   .brand svg { width: 2rem; height: 2rem; flex: none; }
   .controls { display: flex; gap: .5rem; }
+  @media (max-width: 24rem) { .bar { flex-wrap: wrap; gap: .5rem; } .controls { gap: .375rem; } .controls .btn { padding: 0 .625rem; } }
   .btn {
     display: inline-flex; align-items: center; justify-content: center; gap: .375rem;
     min-height: 2.75rem; padding: 0 .875rem;
