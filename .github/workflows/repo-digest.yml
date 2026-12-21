@@ -1,0 +1,58 @@
+name: Repo digest
+
+# Weekly digest of the repository (CI runs, pull requests, branches, tags, releases,
+# govulncheck on the Go app). Keeps ONE open issue labelled repo-digest and
+# rewrites its body. The weekly repo-health routine reads that issue first and
+# stops early when its fingerprint has not changed. See tools/repo_digest.py.
+
+on:
+  schedule:
+    # Tuesday 06:41 UTC = 08:41 Athens in winter, before the 10:19 repo-health routine.
+    - cron: "41 6 * * 2"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+  issues: write
+  pull-requests: read
+
+concurrency:
+  group: repo-digest
+  cancel-in-progress: true
+
+jobs:
+  digest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version-file: app/go.mod
+          cache: false
+      - name: govulncheck on the app (Windows build, no CGO needed)
+        continue-on-error: true
+        working-directory: app
+        env:
+          GOOS: windows
+          CGO_ENABLED: "0"
+        run: |
+          GOOS= go install golang.org/x/vuln/cmd/govulncheck@latest
+          "$(go env GOPATH)/bin/govulncheck" ./... > "${RUNNER_TEMP}/vuln.txt" 2>&1 || true
+      - name: Build the digest
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          VULN_FILE: ${{ runner.temp }}/vuln.txt
+        run: python3 tools/repo_digest.py repo-digest.md
+      - name: Write the digest issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh label create repo-digest --color 0E8A16 --description "Weekly repo digest (read by the repo-health routine)" 2>/dev/null || true
+          number=$(gh issue list --label repo-digest --state open --json number --jq '.[0].number')
+          if [ -n "${number}" ]; then
+            gh issue edit "${number}" --body-file repo-digest.md
+          else
+            gh issue create --title "Repo digest" --label repo-digest --body-file repo-digest.md
+          fi
