@@ -3,6 +3,7 @@ package diag
 import (
 	"errors"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -40,12 +41,18 @@ func TestRunAndText(t *testing.T) {
 }
 
 func TestFolderNotWritable(t *testing.T) {
-	r := Run(Input{Mode: "agent", Folder: "/proc/waymark-no"})
+	// A folder below a plain file can be made by nobody, on every system and
+	// for every account (a Windows Standard user may create C:\proc).
+	file := filepath.Join(t.TempDir(), "waymark-file")
+	if err := os.WriteFile(file, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r := Run(Input{Mode: "agent", Folder: filepath.Join(file, "waymark-no")})
 	for _, l := range r.Lines {
 		if l.ID == "folder" && l.Status != Fail {
 			t.Errorf("folder: %+v", l)
 		}
-		if strings.Contains(l.Detail, "/proc") {
+		if strings.Contains(l.Detail, "waymark-file") {
 			t.Errorf("path in report: %s", l.Detail)
 		}
 	}
