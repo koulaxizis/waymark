@@ -24,6 +24,9 @@ jobs:
         with:
           go-version-file: app/go.mod
           cache-dependency-path: app/go.sum
+      # The checkout belongs to another user inside the container; Go's VCS
+      # stamp needs git to trust it.
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - run: scripts/package.sh linux 0.0.0-check
       - name: Highest glibc symbol and WebKitGTK link
         run: |

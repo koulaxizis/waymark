@@ -66,6 +66,9 @@ jobs:
         with:
           go-version-file: app/go.mod
           cache-dependency-path: app/go.sum
+      # The checkout belongs to another user inside the container; Go's VCS
+      # stamp needs git to trust it.
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - run: scripts/package.sh linux "${GITHUB_REF_NAME#v}"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with: { name: linux, path: app/dist/* }
