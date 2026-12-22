@@ -20,7 +20,13 @@ The design and every decision live in the Waymark plan document. This folder hol
 | `internal/rtc` | Flow B: the Agent side of the browser Controller (QR, return code, ICE-lite WebRTC) |
 | `../remote` | The browser Controller page, served at waymarked.site/remote/ |
 | `android` | The Android app `site.waymarked.app`, a WebView shell around the same page |
+| `internal/diag` | Diagnostics in Settings: a report to copy, sends nothing |
+| `internal/samples` | Sample .pptx and .pdf for tests (made by `scripts/make-samples.py`) |
 | `e2e` | The browser page in headless Chromium against a real Agent |
+
+## First start
+
+The builds are not signed yet. [FIRST-START.md](FIRST-START.md) says how to start them on Windows (SmartScreen), macOS (Gatekeeper), Linux and Android.
 
 ## Build
 

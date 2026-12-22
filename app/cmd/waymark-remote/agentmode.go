@@ -20,6 +20,7 @@ import (
 	"github.com/koulaxizis/waymark/app/internal/pres"
 	"github.com/koulaxizis/waymark/app/internal/proto"
 	"github.com/koulaxizis/waymark/app/internal/rtc"
+	"github.com/koulaxizis/waymark/app/internal/samples"
 	"github.com/koulaxizis/waymark/app/internal/screen"
 )
 
@@ -217,6 +218,21 @@ func (a *App) AgentChooseFolder() (string, error) {
 	err = a.save()
 	a.mu.Unlock()
 	return d, err
+}
+
+// AgentAddSamples puts the two sample presentations in the Agent folder for
+// tests (Proposal 16, point 3) and returns how many it wrote. Files with the
+// same name are left as they are.
+func (a *App) AgentAddSamples() (int, error) {
+	ag, err := a.getAgent()
+	if err != nil {
+		return 0, err
+	}
+	wrote, err := samples.CopyTo(ag.Store().Root())
+	if len(wrote) > 0 {
+		a.logf("samples added: %d", len(wrote))
+	}
+	return len(wrote), err
 }
 
 // AgentOpenFolder shows the folder in the file manager.
