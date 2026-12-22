@@ -2,6 +2,17 @@
 
 All notable changes to Waymark Remote. Versions follow `MAJOR.MINOR.PATCH`.
 
+## 0.2.3 (unreleased)
+
+Pictures and videos (Proposal 17; Chris's choice of 2026-12-22, before the first public beta). After the real phone test a speaker asked: what if someone brings a folder of pictures, or has to play a video?
+
+- A folder of pictures is a show: the Controller has a "Show" button on each folder, and opening a picture opens its folder starting at that picture. Pictures (JPEG, PNG, WebP, GIF) are sorted by name with numbers in order (2 before 10); hidden files, office lock files and subfolders are left out. Next, Previous, Go to, black screen and the preview work as with slides.
+- Videos play in the built-in player (MP4, M4V, WebM): the Controller gets Play/Pause, −10″, +10″, From the start, Volume −/+ and Mute, and the time ("0:12 / 0:30"). Next and Previous skip 10 seconds; on the presenter's keyboard Space plays or pauses and the arrows skip. The video is served to the show window by a small server inside the app that listens on this computer only (127.0.0.1, a random port and a random address per file) and serves only the open file, so it never leaves the computer.
+- Other video kinds (MOV, MKV, AVI, WMV) open in the computer's own player; the Controller can only play or pause (Space) and says so.
+- The check covers pictures (unreadable or very large ones, how many) and videos (codecs that may not play: HEVC, ProRes; size and resolution; which player will be used).
+- New command `pres.media`; the state says whether slides, pictures or a video are open.
+- Untested on real devices yet: video in the Windows show window (WebView2), the computer's own player on any system, Agent Lite with pictures or video (it still shows PDFs only). Tested on two Linux machines on a test network and with the phone page in an emulated Android phone.
+
 ## 0.2.2 (unreleased)
 
 Fixes from the short test round (Proposal 16, wave B; Chris's approval of 2026-12-22). Found by driving the real windows on Chris's Windows 10 PC and on two Linux machines on a test network.

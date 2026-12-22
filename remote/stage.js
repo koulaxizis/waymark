@@ -144,7 +144,7 @@ export async function updatePreview(s, visible) {
     cache = new Map();
     unsupported = false;
   }
-  if (!visible || !key || unsupported || !fetchFn) { box.hidden = true; return; }
+  if (!visible || !key || unsupported || !fetchFn || s.kind === "video") { box.hidden = true; return; }
   const now = s.slide || 1;
   const next = s.slides ? (now < s.slides ? now + 1 : 0) : now + 1;
   if (want.now === now && want.next === next && !box.hidden) return;
@@ -311,3 +311,58 @@ function drawCheck() {
 
 // The language changed: redraw the words.
 export function redrawCheck() { if (lastCheck || lastErr) drawCheck(); }
+
+// ---- Pictures and video (Proposal 17, 0.2.3) ----
+//
+// The Agent opens presentations, PDF, pictures, videos and folders of
+// pictures. A video gets its own bar: play/pause, 10 seconds back and on,
+// from the start, volume. The system's player (.mov .mkv .avi .wmv) takes
+// only play and pause.
+
+export const OPENABLE = /\.(pptx|ppt|key|odp|pdf|jpe?g|png|webp|gif|mp4|m4v|webm|mov|mkv|avi|wmv)$/i;
+
+let mediaFn = null;  // (args) => Promise of the reply
+let mediaNow = null; // the video's state as the Agent last told it
+
+export function initMedia(call) {
+  mediaFn = call;
+  // For a video the play button comes first, above Start and End.
+  const pad = document.querySelector("#panePres .pad");
+  if (pad) pad.parentNode.insertBefore($("mediaBar"), pad);
+  const go = (a) => () => mediaFn && mediaFn(a);
+  $("mPlay").onclick = go({ act: "toggle" });
+  $("mBack").onclick = go({ act: "skip", sec: -10 });
+  $("mFwd").onclick = go({ act: "skip", sec: 10 });
+  $("mFromStart").onclick = go({ act: "seek", sec: 0 });
+  $("mVolDown").onclick = () => mediaFn && mediaFn({ act: "volume", vol: Math.max(0, Math.round(((mediaNow?.vol ?? 1) - 0.1) * 10) / 10) });
+  $("mVolUp").onclick = () => mediaFn && mediaFn({ act: "volume", vol: Math.min(1, Math.round(((mediaNow?.vol ?? 1) + 0.1) * 10) / 10) });
+  $("mMute").onclick = () => mediaFn && mediaFn({ act: "mute", mute: !mediaNow?.muted });
+}
+
+export function fmtTime(sec) {
+  sec = Math.max(0, Math.floor(sec || 0));
+  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), x = String(sec % 60).padStart(2, "0");
+  return h ? `${h}:${String(m).padStart(2, "0")}:${x}` : `${m}:${x}`;
+}
+
+// updateMedia follows the Agent's state; enabled is false while this
+// Controller does not hold the control or the link is down. It returns the
+// text for the big counter (the video's time), or "" when no video is open.
+export function updateMedia(s, enabled) {
+  const bar = $("mediaBar");
+  const video = !!(s && s.file && s.kind === "video");
+  bar.hidden = !video;
+  $("panePres").classList.toggle("isvideo", video); // no slide buttons for a video
+  if (!video) { mediaNow = null; return ""; }
+  const m = s.media || {};
+  mediaNow = m;
+  $("mPlay").textContent = m.playing ? "⏸ " + T("mPause") : "▶ " + T("mPlay");
+  $("mMute").textContent = m.muted ? T("mUnmute") : T("mMute");
+  const full = !!m.full;
+  ["mBack", "mFwd", "mFromStart", "mVolDown", "mVolUp", "mMute"].forEach((id) => ($(id).hidden = !full));
+  $("mNote").hidden = full;
+  bar.querySelectorAll("button").forEach((b) => (b.disabled = !enabled));
+  $("mInfo").textContent = full ? T("mVolume", Math.round((m.muted ? 0 : m.vol ?? 1) * 100)) : "";
+  if (!full) return m.playing ? "▶" : "⏸";
+  return m.dur ? `${fmtTime(m.pos)} / ${fmtTime(m.dur)}` : fmtTime(m.pos);
+}

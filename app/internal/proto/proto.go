@@ -52,6 +52,9 @@ const (
 	CmdPresBlack   = "pres.black"
 	CmdPresEnd     = "pres.end"
 	CmdPresClose   = "pres.close"
+	// CmdPresMedia plays, pauses, seeks or sets the volume of a video
+	// (Proposal 17, 0.2.3). MediaArgs says what.
+	CmdPresMedia = "pres.media"
 	// CmdSlidePreview asks for a slide's picture and speaker notes (0.1.2):
 	// the Controller shows the next slide and the notes of this one.
 	CmdSlidePreview = "slide.preview"
@@ -207,8 +210,12 @@ type State struct {
 	Slide     int    `json:"slide"`  // 0 = unknown
 	Slides    int    `json:"slides"` // 0 = unknown
 	Status    string `json:"status"`
-	Holder    *Peer  `json:"holder,omitempty"`
-	Peers     []Peer `json:"peers"`
+	// Kind of what is open (KindSlides, KindImages, KindVideo; "" from
+	// Agents before 0.2.3 means slides), and where a video is.
+	Kind   string `json:"kind,omitempty"`
+	Media  *Media `json:"media,omitempty"`
+	Holder *Peer  `json:"holder,omitempty"`
+	Peers  []Peer `json:"peers"`
 	// Waiting are Controllers whose link is lost and that are coming back.
 	// A browser among them may show a code to type on the Agent.
 	Waiting []Peer `json:"waiting,omitempty"`
@@ -301,6 +308,45 @@ type GotoArgs struct {
 type BlackArgs struct {
 	On bool `json:"on"`
 }
+
+// Media actions for CmdPresMedia.
+const (
+	MediaPlay   = "play"
+	MediaPause  = "pause"
+	MediaToggle = "toggle"
+	MediaSeek   = "seek"   // to Sec from the start
+	MediaSkip   = "skip"   // by Sec, back when negative
+	MediaVolume = "volume" // Vol from 0 to 1
+	MediaMute   = "mute"   // Mute on or off
+)
+
+// MediaArgs drives the video that is open (Proposal 17).
+type MediaArgs struct {
+	Act  string  `json:"act"`
+	Sec  float64 `json:"sec,omitempty"`
+	Vol  float64 `json:"vol,omitempty"`
+	Mute bool    `json:"mute,omitempty"`
+}
+
+// Media is where the open video is: seconds played of all, playing or not,
+// and the volume. Pos and Dur are 0 while unknown.
+type Media struct {
+	Pos     float64 `json:"pos"`
+	Dur     float64 `json:"dur"`
+	Playing bool    `json:"playing"`
+	Vol     float64 `json:"vol"`
+	Muted   bool    `json:"muted,omitempty"`
+	// Full is false when the system player shows the video: only
+	// play/pause reaches it and Pos/Dur stay unknown.
+	Full bool `json:"full,omitempty"`
+}
+
+// What is open (State.Kind).
+const (
+	KindSlides = "slides" // a presentation or a PDF
+	KindImages = "images" // the pictures of a folder, one by one
+	KindVideo  = "video"
+)
 
 // SlideArgs names one slide, from 1.
 type SlideArgs struct {
@@ -397,8 +443,21 @@ type Check struct {
 }
 
 // OpenableExt is the closed list of types the Agent opens. Transfer accepts any
-// type; the Agent never executes a file.
-var OpenableExt = map[string]bool{".pptx": true, ".ppt": true, ".key": true, ".odp": true, ".pdf": true}
+// type; the Agent never executes a file. A folder opens too: its pictures,
+// one by one (Proposal 17).
+var OpenableExt = map[string]bool{".pptx": true, ".ppt": true, ".key": true, ".odp": true, ".pdf": true,
+	".jpg": true, ".jpeg": true, ".png": true, ".webp": true, ".gif": true,
+	".mp4": true, ".m4v": true, ".webm": true, ".mov": true, ".mkv": true, ".avi": true, ".wmv": true}
+
+// ImageExt are the pictures a folder shows, one by one.
+var ImageExt = map[string]bool{".jpg": true, ".jpeg": true, ".png": true, ".webp": true, ".gif": true}
+
+// VideoExt are the videos the Agent opens. The built-in player plays
+// BuiltinVideoExt; the rest open in the system's player.
+var VideoExt = map[string]bool{".mp4": true, ".m4v": true, ".webm": true, ".mov": true, ".mkv": true, ".avi": true, ".wmv": true}
+
+// BuiltinVideoExt are the videos the built-in player plays (H.264/AAC or VP8/VP9).
+var BuiltinVideoExt = map[string]bool{".mp4": true, ".m4v": true, ".webm": true}
 
 // MaxFileSize per file.
 const MaxFileSize = 2 << 30

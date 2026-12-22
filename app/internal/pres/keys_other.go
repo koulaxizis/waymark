@@ -26,7 +26,7 @@ func sendKey(pids []int, k Key) error {
 	return sendKeyX11(pids, k)
 }
 
-var macCodes = map[Key]int{KeyRight: 124, KeyLeft: 123, KeyB: 11, KeyEsc: 53, KeyF5: 96}
+var macCodes = map[Key]int{KeyRight: 124, KeyLeft: 123, KeyB: 11, KeyEsc: 53, KeyF5: 96, KeySpace: 49}
 
 func sendKeyMac(pids []int, k Key) error {
 	code, ok := macCodes[k]
@@ -60,7 +60,7 @@ end tell`, strings.Join(ids, ","), code)
 	return nil
 }
 
-var x11Keys = map[Key]string{KeyRight: "Right", KeyLeft: "Left", KeyB: "b", KeyEsc: "Escape", KeyF5: "F5"}
+var x11Keys = map[Key]string{KeyRight: "Right", KeyLeft: "Left", KeyB: "b", KeyEsc: "Escape", KeyF5: "F5", KeySpace: "space"}
 
 func sendKeyX11(pids []int, k Key) error {
 	if os.Getenv("DISPLAY") == "" {

@@ -137,6 +137,88 @@ func loopCode(t *testing.T, c *controller.Controller, port int) string {
 	return code.PairCode{IP: net.IPv4(127, 0, 0, 1), Port: port, Secret: p.Secret}.Long()
 }
 
+// fakeVideo is the built-in player as the Agent sees it.
+type fakeVideo struct {
+	fakeDriver
+	m proto.Media
+}
+
+func (v *fakeVideo) Media(a proto.MediaArgs) error {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	switch a.Act {
+	case proto.MediaToggle:
+		v.m.Playing = !v.m.Playing
+	case proto.MediaSkip:
+		v.m.Pos += a.Sec
+	case proto.MediaVolume:
+		v.m.Vol = a.Vol
+	}
+	return nil
+}
+
+func (v *fakeVideo) Status() pres.Status {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	m := v.m
+	return pres.Status{State: v.state, Kind: proto.KindVideo, Media: &m}
+}
+
+// TestPicturesAndVideo opens a folder of pictures and a video, and drives the
+// video (Proposal 17).
+func TestPicturesAndVideo(t *testing.T) {
+	_, c, _, id, _ := setup(t, proto.RoleOperator, "")
+	if _, err := c.Call(id, proto.CmdFileMkdir, proto.PathArgs{Path: "Φωτογραφίες"}); err != nil {
+		t.Fatal(err)
+	}
+	src := filepath.Join(t.TempDir(), "clip.mp4")
+	os.WriteFile(src, []byte("video"), 0o644)
+	if _, err := c.Upload(id, src, "clip.mp4"); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Take(id); err != nil {
+		t.Fatal(err)
+	}
+	state := func() proto.State {
+		raw, err := c.Call(id, proto.CmdStateGet, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var st proto.State
+		json.Unmarshal(raw, &st)
+		return st
+	}
+	if _, err := c.Call(id, proto.CmdPresOpen, proto.OpenArgs{Path: "Φωτογραφίες"}); err != nil {
+		t.Fatalf("open a folder: %v", err)
+	}
+	if st := state(); st.File != "Φωτογραφίες" || st.Kind != proto.KindSlides {
+		t.Fatalf("folder state %+v", st)
+	}
+	if _, err := c.Call(id, proto.CmdPresMedia, proto.MediaArgs{Act: proto.MediaToggle}); codeOf(err) != proto.ErrUnsupported {
+		t.Fatalf("media on pictures: %v", err)
+	}
+	if _, err := c.Call(id, proto.CmdPresOpen, proto.OpenArgs{Path: "clip.mp4"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, a := range []proto.MediaArgs{{Act: proto.MediaToggle}, {Act: proto.MediaSkip, Sec: 10}, {Act: proto.MediaVolume, Vol: 0.5}} {
+		if _, err := c.Call(id, proto.CmdPresMedia, a); err != nil {
+			t.Fatalf("%+v: %v", a, err)
+		}
+	}
+	if st := state(); st.Kind != proto.KindVideo || st.Media == nil || !st.Media.Playing || st.Media.Pos != 10 || st.Media.Vol != 0.5 {
+		t.Fatalf("video state %+v %+v", st, st.Media)
+	}
+	if _, err := c.Call(id, proto.CmdPresOpen, proto.OpenArgs{Path: "../etc"}); err == nil {
+		t.Fatal("opened a folder outside the Agent folder")
+	}
+	if err := c.Release(id); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Call(id, proto.CmdPresMedia, proto.MediaArgs{Act: proto.MediaToggle}); codeOf(err) != proto.ErrNotHolder {
+		t.Fatalf("media without the key: %v", err)
+	}
+}
+
 func setup(t *testing.T, role proto.Role, grant proto.Role) (*agent.Agent, *controller.Controller, *fakeDriver, string, *agentUI) {
 	t.Helper()
 	t.Setenv("XDG_DATA_HOME", t.TempDir())
@@ -145,7 +227,13 @@ func setup(t *testing.T, role proto.Role, grant proto.Role) (*agent.Agent, *cont
 		t.Fatal(err)
 	}
 	fd := &fakeDriver{n: 12, state: proto.StatusOpen}
-	pm := pres.NewManager(pres.Opener{Name: "fake", Exts: []string{".pdf", ".pptx"}, Open: func(string) (pres.Driver, error) { return fd, nil }})
+	pm := pres.NewManager(pres.Opener{Name: "fake", Exts: []string{".pdf", ".pptx"}, Open: func(string) (pres.Driver, error) { return fd, nil }},
+		pres.Opener{Name: "viewer", Exts: []string{".mp4"}, Dirs: true, Open: func(p string) (pres.Driver, error) {
+			if st, err := os.Stat(p); err == nil && st.IsDir() {
+				return &fakeDriver{n: 3, state: proto.StatusOpen}, nil
+			}
+			return &fakeVideo{fakeDriver: fakeDriver{state: proto.StatusOpen}}, nil
+		}})
 	aui := &agentUI{grant: grant}
 	a := agent.New("Αίθουσα Α", "test", store, pm, aui)
 	cui := &ctrlUI{}
@@ -457,8 +545,20 @@ func TestCheck(t *testing.T) {
 	if _, err := c.Call(id, proto.CmdFileCheck, proto.CheckArgs{Path: "../x.pptx"}); err == nil {
 		t.Fatal("checked a file outside the folder")
 	}
-	if _, err := c.Call(id, proto.CmdFileCheck, proto.CheckArgs{Path: "clip.mp4"}); codeOf(err) != proto.ErrFileType {
-		t.Fatalf("checked a video: %v", err)
+	// A video is checked too since 0.2.3 (Proposal 17): this one has no
+	// video track, so the check says it cannot read it.
+	var vres proto.Check
+	if raw, err := c.Call(id, proto.CmdFileCheck, proto.CheckArgs{Path: "clip.mp4"}); err != nil {
+		t.Fatalf("check a video: %v", err)
+	} else if json.Unmarshal(raw, &vres); len(vres.Items) == 0 {
+		t.Fatalf("video check: %s", raw)
+	}
+	os.WriteFile(filepath.Join(dir, "notes.txt"), []byte("x"), 0o644)
+	if _, err := c.Upload(id, filepath.Join(dir, "notes.txt"), "notes.txt"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Call(id, proto.CmdFileCheck, proto.CheckArgs{Path: "notes.txt"}); codeOf(err) != proto.ErrFileType {
+		t.Fatalf("checked a text file: %v", err)
 	}
 }
 

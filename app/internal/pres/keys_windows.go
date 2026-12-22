@@ -45,7 +45,7 @@ const (
 	vkMenu         = 0x12
 )
 
-var vk = map[Key]uint16{KeyRight: 0x27, KeyLeft: 0x25, KeyB: 0x42, KeyEsc: 0x1B, KeyF5: 0x74}
+var vk = map[Key]uint16{KeyRight: 0x27, KeyLeft: 0x25, KeyB: 0x42, KeyEsc: 0x1B, KeyF5: 0x74, KeySpace: 0x20}
 
 func press(code uint16, up bool) keyboardInput {
 	in := keyboardInput{typ: inputKeyboard, vk: code}

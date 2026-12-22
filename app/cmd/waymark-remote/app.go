@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -214,7 +215,8 @@ func (a *App) OpenURL(u string) {
 	}
 }
 
-// serveFile serves the PDF of the built-in viewer at /viewer/file.
+// serveFile serves what the built-in viewer shows at /viewer/file: the PDF,
+// the video, or picture ?i=N of a folder show (Proposal 17).
 func (a *App) serveFile(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path != "/viewer/file" {
 		http.NotFound(w, r)
@@ -227,14 +229,37 @@ func (a *App) serveFile(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	p := v.path()
+	n, _ := strconv.Atoi(r.URL.Query().Get("i"))
+	p := v.servePath(n)
 	if p == "" {
 		http.NotFound(w, r)
 		return
 	}
-	w.Header().Set("Content-Type", "application/pdf")
+	w.Header().Set("Content-Type", viewerMime(p))
 	w.Header().Set("Cache-Control", "no-store")
-	http.ServeFile(w, r, p)
+	http.ServeFile(w, r, p) // answers Range requests: the video can seek
+}
+
+// viewerMime is the type of a file the viewer shows. Fixed here so the
+// system's own (possibly missing) MIME table does not matter.
+func viewerMime(p string) string {
+	switch strings.ToLower(filepath.Ext(p)) {
+	case ".pdf":
+		return "application/pdf"
+	case ".jpg", ".jpeg":
+		return "image/jpeg"
+	case ".png":
+		return "image/png"
+	case ".webp":
+		return "image/webp"
+	case ".gif":
+		return "image/gif"
+	case ".mp4", ".m4v":
+		return "video/mp4"
+	case ".webm":
+		return "video/webm"
+	}
+	return "application/octet-stream"
 }
 
 func (a *App) beforeClose() (prevent bool) {

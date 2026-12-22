@@ -517,6 +517,27 @@ func (s *Store) Path(rel string) (string, error) {
 	return p, nil
 }
 
+// OpenPath checks rel and returns the absolute path of an existing regular
+// file or folder (a folder of pictures opens as a show, Proposal 17).
+func (s *Store) OpenPath(rel string) (string, error) {
+	rel, err := Clean(rel)
+	if err != nil {
+		return "", err
+	}
+	p, err := s.abs(rel)
+	if err != nil {
+		return "", err
+	}
+	st, err := os.Lstat(p)
+	if err != nil {
+		return "", errf(proto.ErrNotFound, "%s not found", rel)
+	}
+	if !st.Mode().IsRegular() && !st.IsDir() {
+		return "", errf(proto.ErrBadRequest, "%s is not a file or a folder", rel)
+	}
+	return p, nil
+}
+
 // Rel turns an absolute path inside the folder back into a wire path.
 func (s *Store) Rel(abs string) string {
 	r, err := filepath.Rel(s.root, abs)

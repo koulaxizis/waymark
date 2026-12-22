@@ -2,7 +2,7 @@
 // Wails bindings (window.go.main.App) and events (window.runtime).
 import { T, setLang, lang, applyI18n, errText } from "./i18n.js";
 import * as viewer from "./viewer.js";
-import { initTimer, redrawTimer, initPreview, updatePreview, initScreen, showScreen, initCheck, runCheck, redrawCheck } from "./stage.js";
+import { initTimer, redrawTimer, initPreview, updatePreview, initScreen, showScreen, initCheck, runCheck, redrawCheck, OPENABLE, initMedia, updateMedia, fmtTime } from "./stage.js";
 
 const go = () => window.go.main.App;
 const on = (name, fn) => window.runtime.EventsOn(name, fn);
@@ -220,9 +220,14 @@ function initAgent() {
   $("btnAccept").onclick = () => { go().AgentAnswer(true, $("promptRole").value); $("promptDlg").close(); };
   $("btnReject").onclick = () => { go().AgentAnswer(false, ""); $("promptDlg").close(); };
   $("promptDlg").addEventListener("cancel", () => go().AgentAnswer(false, ""));
-  viewer.init({ report: (n, total) => go().ViewerReport(n, total), localEnd: () => go().ViewerLocalEnd() });
-  on("viewer:open", (m) => viewer.open("/viewer/file?t=" + m.t));
+  viewer.init({
+    report: (n, total) => go().ViewerReport(n, total),
+    localEnd: () => go().ViewerLocalEnd(),
+    media: (pos, dur, playing, vol, muted) => go().ViewerMedia(pos, dur, playing, vol, muted),
+  });
+  on("viewer:open", (m) => viewer.open(m.src || "/viewer/file?t=" + m.t, { kind: m.kind === "slides" ? "pdf" : m.kind, slides: m.slides, slide: m.slide }));
   on("viewer:cmd", (m) => viewer.command(m.cmd, m.slide));
+  on("viewer:media", (a) => viewer.media(a));
   on("viewer:thumb", async (m) => go().ViewerThumb(m.id, await viewer.thumb(m.slide, m.width)));
   go().AgentState().then((s) => { aState = s; renderAgentState(); });
   loadAgentFiles();
@@ -381,14 +386,26 @@ function renderAgentState() {
   if (!pairOpen) { $("pairCard").hidden = peers.length > 0; $("pairMore").hidden = peers.length === 0; }
   $("folderPath").textContent = s.folder;
   $("aFile").textContent = s.file || T("noFile");
-  $("aApp").textContent = s.app ? T("app_" + s.app) : "";
-  $("aSlide").textContent = slideText(s);
+  $("aApp").textContent = appName(s);
+  $("aSlide").textContent = s.file && s.kind === "video" && s.media
+    ? (s.media.dur ? `${fmtTime(s.media.pos)} / ${fmtTime(s.media.dur)}` : s.media.playing ? "▶" : "⏸")
+    : slideText(s);
   $("aStatus").innerHTML = statusBadge(s.status);
   // Whoever looks at this screen is named here, with a way to stop it (0.2).
   const watching = s.watching || [];
   $("watchBanner").hidden = !watching.length;
   $("watchWho").textContent = watching.map((p) => p.name).join(", ");
 }
+
+// appName names what shows the open file: the application, or the kind
+// and the built-in viewer for pictures and videos. appText is it for HTML.
+function appName(s) {
+  if (!s.app) return "";
+  if ((s.kind === "images" || s.kind === "video") && s.app === "viewer") return `${T("kind_" + s.kind)} · ${T("app_viewer_media")}`;
+  if (s.kind === "video") return `${T("kind_video")} · ${T("app_" + s.app)}`;
+  return T("app_" + s.app);
+}
+function appText(s) { return s.app ? " · " + esc(appName(s)) : ""; }
 
 function slideText(s) {
   if (!s || !s.file) return "–";
@@ -422,9 +439,10 @@ function fmtSize(n) {
 function fileRow(e, actions) {
   const depth = e.path.split("/").length - 1;
   const name = e.path.split("/").pop();
-  const openable = /\.(pptx|ppt|key|odp|pdf)$/i.test(name);
+  const openable = OPENABLE.test(name);
   const acts = !actions ? "" : `<td class="act">
       ${!e.dir && openable ? `<button class="btn ghost small" data-act="open" title="${esc(T("openPres"))}">${esc(T("openPres"))}</button>` : ""}
+      ${e.dir ? `<button class="btn ghost small" data-act="open" title="${esc(T("openShow"))}">${esc(T("openShow"))}</button>` : ""}
       ${!e.dir && openable ? `<button class="btn ghost small" data-act="check" title="${esc(T("checkTitle"))}">${esc(T("checkBtn"))}</button>` : ""}
       <button class="btn ghost small" data-act="get" title="${esc(T("download"))}">↓</button>
       <button class="btn ghost small" data-act="ren" title="${esc(T("rename"))}">✎</button>
@@ -499,6 +517,7 @@ function initController() {
     const s = agentById(selected)?.state;
     if (s?.fileNewer) handle(await go().CtrlCall(selected, "pres.open", { path: s.fileNewer }));
   };
+  initMedia((a) => cmd("pres.media", a)());
   $("bPrev").onclick = cmd("pres.prev");
   $("bNext").onclick = cmd("pres.next");
   $("bStart").onclick = cmd("pres.start");
@@ -517,7 +536,8 @@ function initController() {
   document.addEventListener("keydown", (e) => {
     if (!selected || $("paneFiles").hidden === false || e.target.matches("input,select,textarea") || document.querySelector("dialog[open]")) return;
     const map = { ArrowRight: "pres.next", PageDown: "pres.next", " ": "pres.next", ArrowLeft: "pres.prev", PageUp: "pres.prev", Escape: "pres.end", F5: "pres.start" };
-    if (map[e.key]) { e.preventDefault(); cmd(map[e.key])(); }
+    if (e.key === " " && agentById(selected)?.state?.kind === "video") { e.preventDefault(); cmd("pres.media", { act: "toggle" })(); }
+    else if (map[e.key]) { e.preventDefault(); cmd(map[e.key])(); }
     else if (e.key === "b" || e.key === "B" || e.key === ".") { e.preventDefault(); $("bBlack").click(); }
   });
   $("fUpload").onclick = () => go().CtrlUploadPick(selected, curDir);
@@ -620,8 +640,8 @@ function renderPanel() {
   $("tabScreen").hidden = !canPres;
   if (!canPres && $("paneFiles").hidden) tab("files");
   $("cFile").textContent = s.file ? s.file : T("noFile");
-  $("cStatus").innerHTML = statusBadge(s.status) + (s.app ? ` · ${esc(T("app_" + s.app))}` : "");
-  $("cSlide").textContent = slideText(s);
+  $("cStatus").innerHTML = statusBadge(s.status) + appText(s);
+  $("cSlide").textContent = updateMedia(s, a.online && a.holder) || slideText(s);
   $("bCheck").hidden = !s.file || !a.online;
   $("cNewer").hidden = !s.fileNewer;
   $("cNewerName").textContent = s.fileNewer ? s.fileNewer.split("/").pop() : "";
