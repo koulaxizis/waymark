@@ -77,19 +77,18 @@ jobs:
           & C:\wmt\bin\wmdiag.exe > "$o\diag.txt" 2>&1
           'done' > "$o\done.txt"
           '@ | Set-Content -Encoding utf8 C:\wmt\bin\run.ps1
-          $a = New-ScheduledTaskAction -Execute powershell.exe -Argument '-NoProfile -ExecutionPolicy Bypass -File C:\wmt\bin\run.ps1'
-          Register-ScheduledTask -TaskName wmstd -Action $a -User wmstd -Password $pw -RunLevel Limited | Out-Null
-          Start-ScheduledTask -TaskName wmstd
-          $end = (Get-Date).AddMinutes(20)
-          while (-not (Test-Path C:\wmt\out\done.txt) -and (Get-Date) -lt $end) { Start-Sleep 5 }
-          Write-Output "task: $((Get-ScheduledTaskInfo -TaskName wmstd).LastTaskResult)"
-          Get-Content C:\wmt\out\who.txt
+          $cred = New-Object System.Management.Automation.PSCredential('wmstd', $sec)
+          try {
+            $pr = Start-Process -FilePath powershell.exe -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File','C:\wmt\bin\run.ps1' -Credential $cred -LoadUserProfile -WorkingDirectory C:\wmt\out -PassThru
+            if (-not $pr.WaitForExit(1200000)) { Write-Output 'timeout'; $pr.Kill() }
+            Write-Output "runner exit: $($pr.ExitCode)"
+          } catch { Write-Output "Start-Process failed: $_" }
+          Get-Content C:\wmt\out\who.txt -ErrorAction SilentlyContinue
           Select-String -Path C:\wmt\out\whoami.txt -Pattern 'Mandatory Label|BUILTIN\\Administrators|BUILTIN\\Users'
           Write-Output '--- summary'; Get-Content C:\wmt\out\summary.txt
           Write-Output '--- diagnostics'; Get-Content C:\wmt\out\diag.txt
           foreach ($f in Get-ChildItem C:\wmt\out\*.out.txt) { Write-Output "=== $($f.Name)"; Get-Content $f | Select-String -Pattern '^(--- |FAIL|ok|PASS|panic)' }
           foreach ($f in Get-ChildItem C:\wmt\out\*.err.txt) { if ((Get-Item $f).Length) { Write-Output "=== $($f.Name)"; Get-Content $f -Tail 30 } }
-          Unregister-ScheduledTask -TaskName wmstd -Confirm:$false
           Remove-LocalUser wmstd
           if (-not (Test-Path C:\wmt\out\done.txt)) { throw 'did not finish' }
           if (Select-String -Path C:\wmt\out\summary.txt -Pattern 'exit=[^0]') { throw 'a test binary failed' }
