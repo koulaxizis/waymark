@@ -64,14 +64,24 @@ jobs:
           icacls C:\wmt\out /grant "wmstd:(OI)(CI)M" | Out-Null
           @'
           $o = 'C:\wmt\out'
+          $prof = [Environment]::GetFolderPath('UserProfile')
+          $id = [Security.Principal.WindowsIdentity]::GetCurrent().Name
+          if ($prof -notmatch 'wmstd') { $prof = 'C:\Users\wmstd' }
+          $env:USERPROFILE = $prof; $env:HOMEDRIVE = 'C:'; $env:HOMEPATH = $prof.Substring(2); $env:USERNAME = 'wmstd'
+          $env:APPDATA = "$prof\AppData\Roaming"; $env:LOCALAPPDATA = "$prof\AppData\Local"
+          $env:TEMP = "$prof\AppData\Local\Temp"; $env:TMP = $env:TEMP
+          New-Item -ItemType Directory -Force $env:TEMP, $env:APPDATA | Out-Null
           whoami /all > "$o\whoami.txt"
           $adm = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
-          "isAdmin=$adm user=$env:USERNAME profile=$env:USERPROFILE" > "$o\who.txt"
+          "isAdmin=$adm identity=$id profile=$env:USERPROFILE" > "$o\who.txt"
           $sum = @()
           foreach ($t in Get-ChildItem C:\wmt\bin\*.test.exe) {
             $n = $t.BaseName
-            $p = Start-Process -FilePath $t.FullName -ArgumentList '-test.v','-test.timeout=5m' -WorkingDirectory $env:TEMP -NoNewWindow -Wait -PassThru -RedirectStandardOutput "$o\$n.out.txt" -RedirectStandardError "$o\$n.err.txt"
-            $sum += "$n exit=$($p.ExitCode)"
+            Push-Location $env:TEMP
+            & $t.FullName '-test.v' '-test.timeout=5m' > "$o\$n.out.txt" 2> "$o\$n.err.txt"
+            $ec = $LASTEXITCODE
+            Pop-Location
+            $sum += "$n exit=$ec"
           }
           $sum | Set-Content "$o\summary.txt"
           & C:\wmt\bin\wmdiag.exe > "$o\diag.txt" 2>&1
@@ -87,7 +97,7 @@ jobs:
           Select-String -Path C:\wmt\out\whoami.txt -Pattern 'Mandatory Label|BUILTIN\\Administrators|BUILTIN\\Users'
           Write-Output '--- summary'; Get-Content C:\wmt\out\summary.txt
           Write-Output '--- diagnostics'; Get-Content C:\wmt\out\diag.txt
-          foreach ($f in Get-ChildItem C:\wmt\out\*.out.txt) { Write-Output "=== $($f.Name)"; Get-Content $f | Select-String -Pattern '^(--- |FAIL|ok|PASS|panic)' }
+          foreach ($f in Get-ChildItem C:\wmt\out\*.out.txt) { Write-Output "=== $($f.Name)"; Get-Content $f | Select-String -Pattern '^(--- FAIL|--- SKIP|FAIL|ok|PASS|panic)' }
           foreach ($f in Get-ChildItem C:\wmt\out\*.err.txt) { if ((Get-Item $f).Length) { Write-Output "=== $($f.Name)"; Get-Content $f -Tail 30 } }
           Remove-LocalUser wmstd
           if (-not (Test-Path C:\wmt\out\done.txt)) { throw 'did not finish' }
