@@ -196,12 +196,16 @@ func TestPPTX(t *testing.T) {
 	}
 
 	// Install copies the font into this user's folder.
+	// HOME, LOCALAPPDATA and the Windows registry key all point at test
+	// places, so a run on a real computer leaves its fonts as they are.
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("LOCALAPPDATA", home)
+	sandboxFonts(t)
 	if _, what, err := Fix(p, "font:missing font", testEnv(dir)); err != nil || what != "Missing Font" {
 		t.Fatalf("install: %q %v", what, err)
 	}
-	if _, err := os.Stat(filepath.Join(home, ".local", "share", "fonts", "MissingFont.ttf")); err != nil {
+	if _, err := os.Stat(installedFontPath(home, "MissingFont.ttf")); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, err := Fix(p, "font:nowhere font", testEnv(dir)); CodeOf(err) != proto.ErrStale {
