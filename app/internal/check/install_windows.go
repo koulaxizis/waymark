@@ -29,6 +29,10 @@ const (
 // 1809 and later do it without admin rights: the file goes to
 // %LOCALAPPDATA%\Microsoft\Windows\Fonts and a value under HKCU names it.
 // PowerPoint sees it after it opens the file again.
+// userFontsKey is where Windows lists the fonts of the current user; tests
+// point it elsewhere so they never change the real profile.
+var userFontsKey = `Software\Microsoft\Windows NT\CurrentVersion\Fonts`
+
 func Install(file string) error {
 	la := os.Getenv("LOCALAPPDATA")
 	if la == "" {
@@ -51,7 +55,7 @@ func Install(file string) error {
 	if strings.EqualFold(filepath.Ext(file), ".otf") {
 		kind = " (OpenType)"
 	}
-	k, _, err := registry.CreateKey(registry.CURRENT_USER, `Software\Microsoft\Windows NT\CurrentVersion\Fonts`, registry.SET_VALUE)
+	k, _, err := registry.CreateKey(registry.CURRENT_USER, userFontsKey, registry.SET_VALUE)
 	if err != nil {
 		return err
 	}

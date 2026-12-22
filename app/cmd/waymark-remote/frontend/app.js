@@ -118,6 +118,42 @@ function openSettings() {
   $("settingsDlg").showModal();
 }
 
+// ---------- diagnostics (Proposal 16, point 2) ----------
+const DIAG_LV = { fail: "bad", warn: "warn", ok: "ok", info: "info" };
+const DIAG_ICON = { bad: "✕", warn: "⚠", info: "ℹ", ok: "✓" };
+let diagText = "", diagLast = null;
+function escD(s) { return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+function drawDiag() {
+  const r = diagLast;
+  if (!r) return;
+  const bad = r.lines.filter((l) => l.status === "fail").length;
+  const warn = r.lines.filter((l) => l.status === "warn").length;
+  $("diagSum").textContent = bad || warn ? T("diagSum", bad, warn) : T("diagClean");
+  $("diagList").innerHTML = r.lines.map((l) => {
+    const lv = DIAG_LV[l.status] || "info";
+    return `<li class="lv-${lv}"><span class="lv"><span aria-hidden="true">${DIAG_ICON[lv]}</span> ${escD(T("lv_" + lv))}</span>
+      <span class="what"><strong>${escD(T("diag_" + l.id))}</strong> · ${escD(l.detail)}</span></li>`;
+  }).join("");
+}
+async function runDiag() {
+  $("diagMsg").textContent = "";
+  $("diagSum").textContent = T("diagRunning");
+  $("diagList").innerHTML = "";
+  $("btnDiagCopy").disabled = true;
+  try {
+    const r = await go().RunDiagnostics();
+    diagLast = r.report; diagText = r.text;
+    drawDiag();
+    $("btnDiagCopy").disabled = false;
+  } catch (e) { $("diagSum").textContent = String(e?.message || e); }
+}
+$("btnDiag").onclick = () => { $("diagDlg").showModal(); runDiag(); };
+$("btnDiagAgain").onclick = runDiag;
+$("btnDiagClose").onclick = () => $("diagDlg").close();
+$("btnDiagCopy").onclick = async () => {
+  if (diagText && (await window.runtime.ClipboardSetText(diagText))) $("diagMsg").textContent = T("diagCopied");
+};
+
 let pendingUpdate = null;
 function showUpdate(u) {
   // Never interrupt a running show on the Agent.
@@ -157,6 +193,12 @@ function initAgent() {
   $("btnChangeFolder").onclick = async () => {
     const d = await go().AgentChooseFolder();
     if (d) agentMsg(T("folderNext"), "info");
+  };
+  $("btnSamples").onclick = async () => {
+    try {
+      const n = await go().AgentAddSamples();
+      agentMsg(n ? T("samplesDone", n) : T("samplesThere"), "info");
+    } catch (e) { agentMsg(String(e?.message || e), "err"); }
   };
   $("btnInvite").onclick = showInvite;
   $("btnInviteClose").onclick = closeInvite;

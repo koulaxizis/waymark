@@ -176,3 +176,7 @@ func SystemViewer() Opener {
 		},
 	}
 }
+
+// HasImpress reports whether LibreOffice Impress can be started on this
+// computer (for the diagnostics in Settings).
+func HasImpress() bool { return findSoffice() != "" }
