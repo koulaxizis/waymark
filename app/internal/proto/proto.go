@@ -73,6 +73,8 @@ const (
 // Error codes. The Controller shows each one as a sentence and what to do.
 const (
 	ErrAppNotFound  = "APP_NOT_FOUND"
+	ErrAppClosed    = "APP_CLOSED" // the presentation window was closed on the Agent
+	ErrAppBehind    = "APP_BEHIND" // the OS kept the presentation behind another window
 	ErrPermission   = "PERMISSION_NEEDED"
 	ErrUnsupported  = "UNSUPPORTED"
 	ErrHashMismatch = "HASH_MISMATCH"

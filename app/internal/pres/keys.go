@@ -39,7 +39,17 @@ func (k *keyDriver) send(key Key) error {
 	k.mu.Lock()
 	pid := k.pid
 	k.mu.Unlock()
-	return sendKey(pid, key)
+	return sendKey(k.pids(pid), key)
+}
+
+// pids is the started process and its children: the window of a launcher
+// such as soffice belongs to the child (soffice.bin), not to the launcher.
+// Nil means "the foreground window".
+func (k *keyDriver) pids(pid int) []int {
+	if pid <= 0 {
+		return nil
+	}
+	return treeOf(pid, procParents())
 }
 
 func (k *keyDriver) Start(from int) error {
@@ -87,6 +97,14 @@ func (k *keyDriver) Close() error {
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	if k.cmd != nil && k.cmd.Process != nil {
+		// Children first: the launcher may already be gone while its
+		// child still shows the presentation.
+		tree := treeOf(k.pid, procParents())
+		for i := len(tree) - 1; i > 0; i-- {
+			if p, err := os.FindProcess(tree[i]); err == nil {
+				p.Kill()
+			}
+		}
 		k.cmd.Process.Kill()
 		k.cmd.Wait()
 	}
@@ -118,7 +136,7 @@ func Impress(profileDir string) Opener {
 				k.mu.Lock()
 				defer k.mu.Unlock()
 				if k.cmd != nil && k.cmd.Process != nil {
-					return sendKey(k.pid, KeyF5)
+					return sendKey(treeOf(k.pid, procParents()), KeyF5)
 				}
 				prof := "file:///" + filepath.ToSlash(profileDir)
 				cmd := exec.Command(bin, "--nologo", "--norestore", "--nodefault",
@@ -171,7 +189,7 @@ func SystemViewer() Opener {
 				return nil, Errf(proto.ErrAppNotFound, "no application is set to open this file")
 			}
 			k := &keyDriver{name: "system", state: proto.StatusOpen}
-			k.start = func() error { return sendKey(0, KeyF5) }
+			k.start = func() error { return sendKey(nil, KeyF5) }
 			return k, nil
 		},
 	}

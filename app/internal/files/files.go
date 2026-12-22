@@ -176,6 +176,13 @@ func inside(root, p string) bool {
 	return err == nil && r != ".." && !strings.HasPrefix(r, ".."+string(filepath.Separator)) && !filepath.IsAbs(r)
 }
 
+// isLockFile reports the marker files an office program keeps next to an
+// open document (".~lock.name#" from LibreOffice, "~$name" from Microsoft
+// Office). They are not the presenter's files and vanish when it closes.
+func isLockFile(name string) bool {
+	return strings.HasPrefix(name, ".~lock.") || strings.HasPrefix(name, "~$")
+}
+
 // List returns every file and folder under the root, folders first.
 func (s *Store) List() ([]proto.Entry, error) {
 	var out []proto.Entry
@@ -196,6 +203,9 @@ func (s *Store) List() ([]proto.Entry, error) {
 		}
 		if d.Type()&fs.ModeSymlink != 0 {
 			return nil // never follow links out of the folder
+		}
+		if !d.IsDir() && isLockFile(d.Name()) {
+			return nil
 		}
 		info, err := d.Info()
 		if err != nil {

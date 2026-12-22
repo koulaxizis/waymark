@@ -2,6 +2,17 @@
 
 All notable changes to Waymark Remote. Versions follow `MAJOR.MINOR.PATCH`.
 
+## 0.2.2 (unreleased)
+
+Fixes from the short test round (Proposal 16, wave B; Chris's approval of 2026-12-22). Found by driving the real windows on Chris's Windows 10 PC and on two Linux machines on a test network.
+
+- LibreOffice Impress: Next, Previous, black screen and End went to whatever window was in front, not to the show, once the presenter had clicked anywhere else (for example on the Waymark window). `soffice` starts `soffice.bin` as a child and the show window belongs to the child, so the window search now covers the started program and its children (Windows, macOS, Linux). On Linux the newest window of the program (the show, not the editor) gets the key. Verified on Windows 10 with LibreOffice: after a click on the Agent window, Next brought the show back to the front.
+- LibreOffice Impress: "Close file" left LibreOffice running with the show on screen; it now closes the children too. Verified on Windows 10.
+- Windows does not always let a background program bring a window to the front (in one of two runs the show stayed behind after a click on the Agent window). Waymark now checks that the show is in front before it presses a key, tries once more the way Windows allows, and otherwise says so (new error `APP_BEHIND`, "Click the show once") instead of typing into the wrong window. This last step is not yet tested on real Windows.
+- When the show window is gone, a key is no longer typed into another program: the Controller says "The presentation window was closed on the presenter's computer. Open the file again." (new error `APP_CLOSED`) instead of "No application for this file".
+- The file list hides the lock files that office programs keep next to an open document (`.~lock.name#`, `~$name`).
+- Still to test by hand: PowerPoint, the second PC on a real network, the phone, Bluetooth, a Microsoft account and a standard user.
+
 ## 0.2.1 (unreleased)
 
 Ready for tests (Proposal 16, wave A; Chris's approval of 2026-12-22).
