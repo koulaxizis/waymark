@@ -19,7 +19,7 @@ func account() acctInfo {
 	var a acctInfo
 	tok := windows.GetCurrentProcessToken()
 	if tok.IsElevated() {
-		a.admin = true
+		a.admin, a.elevated = true, true
 	} else if sid, err := windows.CreateWellKnownSid(windows.WinBuiltinAdministratorsSid); err == nil {
 		// A member of Administrators runs unelevated under UAC: still an admin account.
 		if lt, err := tok.GetLinkedToken(); err == nil {

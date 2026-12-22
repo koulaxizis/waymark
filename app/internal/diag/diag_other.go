@@ -33,7 +33,7 @@ func osVersion() string {
 	return "unknown version"
 }
 
-func account() acctInfo { return acctInfo{admin: os.Geteuid() == 0} }
+func account() acctInfo { r := os.Geteuid() == 0; return acctInfo{admin: r, elevated: r} }
 
 func powerPoint() bool {
 	if runtime.GOOS != "darwin" {

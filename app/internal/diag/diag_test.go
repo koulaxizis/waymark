@@ -2,6 +2,7 @@ package diag
 
 import (
 	"errors"
+	"os"
 	"strings"
 	"testing"
 )
@@ -48,4 +49,14 @@ func TestFolderNotWritable(t *testing.T) {
 			t.Errorf("path in report: %s", l.Detail)
 		}
 	}
+}
+
+// TestPrintHere prints the report of the machine the tests run on, for runs on
+// real computers: WAYMARK_DIAG_PRINT=1 go test -v -run TestPrintHere ./internal/diag
+func TestPrintHere(t *testing.T) {
+	if os.Getenv("WAYMARK_DIAG_PRINT") == "" {
+		t.Skip("set WAYMARK_DIAG_PRINT=1")
+	}
+	r := Run(Input{Version: "test", Mode: "agent", Folder: t.TempDir()})
+	t.Log("\n" + r.Text())
 }

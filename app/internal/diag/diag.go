@@ -73,8 +73,10 @@ func Run(in Input) Report {
 
 	acct := account()
 	switch {
+	case acct.admin && !acct.elevated:
+		add("account", OK, "administrator account, this app runs without admin rights (UAC)%s", acct.kind)
 	case acct.admin:
-		add("account", Info, "administrator%s", acct.kind)
+		add("account", Info, "running as administrator%s", acct.kind)
 	default:
 		add("account", OK, "standard user, no admin rights%s", acct.kind)
 	}
@@ -220,8 +222,9 @@ func short(err error) string {
 }
 
 type acctInfo struct {
-	admin bool
-	kind  string // ", Microsoft account" or ", local account" where known
+	admin    bool   // the account is an administrator
+	elevated bool   // this process runs with admin rights
+	kind     string // ", Microsoft account" or ", local account" where known
 }
 
 func fontDirFrom(env, rel string) string {
