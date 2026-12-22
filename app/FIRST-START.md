@@ -24,8 +24,9 @@ Windows 11 with Smart App Control on blocks unsigned programs with no way around
 ## Linux
 
 1. `chmod +x WaymarkRemote-….AppImage` (or Properties → Allow executing).
-2. It needs WebKitGTK 4.1 and FUSE 2 from the system (`libwebkit2gtk-4.1-0`, `libfuse2` on Debian and Ubuntu).
-3. On Wayland there are no keystrokes to other apps: use the built-in PDF viewer.
+2. It needs WebKitGTK 4.1 and FUSE 2 from the system (`libwebkit2gtk-4.1-0`, and `libfuse2t64` on Ubuntu 24.04 and newer or Debian 13, `libfuse2` on older ones).
+3. It runs on Ubuntu 22.04, Debian 12, Fedora 36, Linux Mint 21 or newer (it is built against glibc 2.35).
+4. On Wayland there are no keystrokes to other apps: use the built-in PDF viewer.
 
 ## Android (Xiaomi and others)
 
