@@ -58,14 +58,19 @@ func sendInputs(ins []keyboardInput) error {
 	return nil
 }
 
-// focus brings a visible window of pid to the front. Windows only lets a
-// background process do that right after a key event, hence the Alt tap.
-func focus(pid int) {
+// focus brings the topmost visible window of one of pids to the front and
+// reports whether it found one. Windows only lets a background process do
+// that right after a key event, hence the Alt tap.
+func focus(pids []int) bool {
+	want := map[int]bool{}
+	for _, p := range pids {
+		want[p] = true
+	}
 	var target uintptr
 	cb := syscall.NewCallback(func(h uintptr, _ uintptr) uintptr {
 		var p uint32
 		procGetWindowThreadProcessId.Call(h, uintptr(unsafe.Pointer(&p)))
-		if int(p) == pid {
+		if want[int(p)] {
 			if v, _, _ := procIsWindowVisible.Call(h); v != 0 {
 				target = h
 				return 0
@@ -75,16 +80,20 @@ func focus(pid int) {
 	})
 	procEnumWindows.Call(cb, 0)
 	if target == 0 {
-		return
+		return false
 	}
 	sendInputs([]keyboardInput{press(vkMenu, false), press(vkMenu, true)})
 	procSetForegroundWindow.Call(target)
 	time.Sleep(30 * time.Millisecond)
+	return true
 }
 
-func sendKey(pid int, k Key) error {
-	if pid > 0 {
-		focus(pid)
+// sendKey presses one key in a window of pids (the program and its
+// children), or in the foreground window when pids is nil. It never types
+// into another program: with no window of pids it reports the show closed.
+func sendKey(pids []int, k Key) error {
+	if len(pids) > 0 && !focus(pids) {
+		return Errf(proto.ErrAppClosed, "the presentation window is gone")
 	}
 	c := vk[k]
 	return sendInputs([]keyboardInput{press(c, false), press(c, true)})

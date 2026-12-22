@@ -171,3 +171,14 @@ func TestVersions(t *testing.T) {
 		}
 	}
 }
+
+func TestListHidesOfficeLockFiles(t *testing.T) {
+	s := newStore(t)
+	for _, n := range []string{"talk.pptx", ".~lock.talk.pptx#", "~$talk.pptx"} {
+		os.WriteFile(filepath.Join(s.Root(), n), []byte("x"), 0o644)
+	}
+	l, err := s.List()
+	if err != nil || len(l) != 1 || l[0].Path != "talk.pptx" {
+		t.Fatalf("list %+v %v", l, err)
+	}
+}
