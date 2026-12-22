@@ -1,0 +1,95 @@
+# Throwaway test (never merged): runs the Remote test binaries and the
+# diagnostics as a local Standard user on a Windows runner.
+name: wintest-standard-user
+on:
+  push:
+    branches: [claude/wintest-standard-user]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  standard-user:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version-file: app/go.mod
+          cache-dependency-path: app/go.sum
+      - name: Build test binaries and a diagnostics runner
+        shell: pwsh
+        working-directory: app
+        run: |
+          New-Item -ItemType Directory -Force C:\wmt\bin, C:\wmt\out | Out-Null
+          $pk = 'btlink','check','code','controller','diag','files','netif','pair','pres','relay','rtc','samples','screen'
+          foreach ($p in $pk) { go test -c -o "C:\wmt\bin\$p.test.exe" "./internal/$p"; if ($LASTEXITCODE) { throw "build $p" } }
+          New-Item -ItemType Directory -Force cmd\wmdiagci | Out-Null
+          @'
+          package main
+
+          import (
+          	"fmt"
+          	"os"
+          	"path/filepath"
+
+          	"github.com/koulaxizis/waymark/app/internal/diag"
+          	"github.com/koulaxizis/waymark/app/internal/pres"
+          	"github.com/koulaxizis/waymark/app/internal/screen"
+          )
+
+          func main() {
+          	home, _ := os.UserHomeDir()
+          	dir := filepath.Join(home, "Documents", "Waymark")
+          	if err := os.MkdirAll(dir, 0o755); err != nil {
+          		fmt.Println("mkdir:", err)
+          	}
+          	r := diag.Run(diag.Input{Version: "ci", Mode: "agent", Role: "agent", Folder: dir, Impress: pres.HasImpress, Displays: screen.Displays})
+          	fmt.Println(r.Text())
+          }
+          '@ -replace '(?m)^          ', '' | Set-Content -Encoding utf8 cmd\wmdiagci\main.go
+          go build -o C:\wmt\bin\wmdiag.exe ./cmd/wmdiagci
+          if ($LASTEXITCODE) { throw "build diag" }
+      - name: Run everything as a Standard user
+        shell: pwsh
+        run: |
+          $b = New-Object byte[] 24; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b)
+          $pw = [Convert]::ToBase64String($b) + 'aA1!'
+          Write-Output "::add-mask::$pw"
+          $sec = ConvertTo-SecureString $pw -AsPlainText -Force
+          New-LocalUser -Name wmstd -Password $sec -PasswordNeverExpires -AccountNeverExpires | Out-Null
+          Add-LocalGroupMember -Group Users -Member wmstd
+          Write-Output ("Administrators: " + ((Get-LocalGroupMember Administrators).Name -join ', '))
+          icacls C:\wmt /grant "wmstd:(OI)(CI)RX" | Out-Null
+          icacls C:\wmt\out /grant "wmstd:(OI)(CI)M" | Out-Null
+          @'
+          $o = 'C:\wmt\out'
+          whoami /all > "$o\whoami.txt"
+          $adm = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+          "isAdmin=$adm user=$env:USERNAME profile=$env:USERPROFILE" > "$o\who.txt"
+          $sum = @()
+          foreach ($t in Get-ChildItem C:\wmt\bin\*.test.exe) {
+            $n = $t.BaseName
+            $p = Start-Process -FilePath $t.FullName -ArgumentList '-test.v','-test.timeout=5m' -WorkingDirectory $env:TEMP -NoNewWindow -Wait -PassThru -RedirectStandardOutput "$o\$n.out.txt" -RedirectStandardError "$o\$n.err.txt"
+            $sum += "$n exit=$($p.ExitCode)"
+          }
+          $sum | Set-Content "$o\summary.txt"
+          & C:\wmt\bin\wmdiag.exe > "$o\diag.txt" 2>&1
+          'done' > "$o\done.txt"
+          '@ | Set-Content -Encoding utf8 C:\wmt\bin\run.ps1
+          $a = New-ScheduledTaskAction -Execute powershell.exe -Argument '-NoProfile -ExecutionPolicy Bypass -File C:\wmt\bin\run.ps1'
+          Register-ScheduledTask -TaskName wmstd -Action $a -User wmstd -Password $pw -RunLevel Limited | Out-Null
+          Start-ScheduledTask -TaskName wmstd
+          $end = (Get-Date).AddMinutes(20)
+          while (-not (Test-Path C:\wmt\out\done.txt) -and (Get-Date) -lt $end) { Start-Sleep 5 }
+          Write-Output "task: $((Get-ScheduledTaskInfo -TaskName wmstd).LastTaskResult)"
+          Get-Content C:\wmt\out\who.txt
+          Select-String -Path C:\wmt\out\whoami.txt -Pattern 'Mandatory Label|BUILTIN\\Administrators|BUILTIN\\Users'
+          Write-Output '--- summary'; Get-Content C:\wmt\out\summary.txt
+          Write-Output '--- diagnostics'; Get-Content C:\wmt\out\diag.txt
+          foreach ($f in Get-ChildItem C:\wmt\out\*.out.txt) { Write-Output "=== $($f.Name)"; Get-Content $f | Select-String -Pattern '^(--- |FAIL|ok|PASS|panic)' }
+          foreach ($f in Get-ChildItem C:\wmt\out\*.err.txt) { if ((Get-Item $f).Length) { Write-Output "=== $($f.Name)"; Get-Content $f -Tail 30 } }
+          Unregister-ScheduledTask -TaskName wmstd -Confirm:$false
+          Remove-LocalUser wmstd
+          if (-not (Test-Path C:\wmt\out\done.txt)) { throw 'did not finish' }
+          if (Select-String -Path C:\wmt\out\summary.txt -Pattern 'exit=[^0]') { throw 'a test binary failed' }
