@@ -11,7 +11,8 @@ Pictures and videos (Proposal 17; Chris's choice of 2026-12-22, before the first
 - Other video kinds (MOV, MKV, AVI, WMV) open in the computer's own player; the Controller can only play or pause (Space) and says so.
 - The check covers pictures (unreadable or very large ones, how many) and videos (codecs that may not play: HEVC, ProRes; size and resolution; which player will be used).
 - New command `pres.media`; the state says whether slides, pictures or a video are open.
-- Untested on real devices yet: video in the Windows show window (WebView2), the computer's own player on any system, Agent Lite with pictures or video (it still shows PDFs only). Tested on two Linux machines on a test network and with the phone page in an emulated Android phone.
+- Folders get a Check button too (found in the Windows test).
+- Tested on Chris's Windows 10 PC (two copies of the app, cable): folder show with Next, Previous, Go to, black screen and End; MP4 and WebM in the show window (WebView2) with every media button; MOV opened in the system player (MPC-BE there). Also tested on two Linux machines on a test network and with the phone page in an emulated Android phone. Not yet tested: whether the system player really pauses on Space, the real phone, Agent Lite with pictures or video (it still shows PDFs only).
 
 ## 0.2.2 (unreleased)
 

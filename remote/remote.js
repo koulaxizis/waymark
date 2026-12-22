@@ -1039,7 +1039,7 @@ function renderFiles() {
         ${e.dir ? "" : `<button class="btn ghost small" type="button" data-act="get" title="${esc(T("download"))}" aria-label="${esc(T("download"))}">↓</button>`}
         <details class="more"><summary class="btn ghost small" title="${esc(T("more"))}" aria-label="${esc(T("more"))}">⋯</summary>
           <div class="menu">
-            ${!e.dir && openable ? `<button class="btn ghost" type="button" data-act="check">✓ ${esc(T("checkBtn"))}</button>` : ""}
+            ${e.dir || openable ? `<button class="btn ghost" type="button" data-act="check">✓ ${esc(T("checkBtn"))}</button>` : ""}
             <button class="btn ghost" type="button" data-act="ren">✎ ${esc(T("rename"))}</button>
             <button class="btn ghost" type="button" data-act="del">🗑 ${esc(T("delete"))}</button>
           </div></details></td></tr>`;

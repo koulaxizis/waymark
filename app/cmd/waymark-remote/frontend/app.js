@@ -443,7 +443,7 @@ function fileRow(e, actions) {
   const acts = !actions ? "" : `<td class="act">
       ${!e.dir && openable ? `<button class="btn ghost small" data-act="open" title="${esc(T("openPres"))}">${esc(T("openPres"))}</button>` : ""}
       ${e.dir ? `<button class="btn ghost small" data-act="open" title="${esc(T("openShow"))}">${esc(T("openShow"))}</button>` : ""}
-      ${!e.dir && openable ? `<button class="btn ghost small" data-act="check" title="${esc(T("checkTitle"))}">${esc(T("checkBtn"))}</button>` : ""}
+      ${e.dir || openable ? `<button class="btn ghost small" data-act="check" title="${esc(T("checkTitle"))}">${esc(T("checkBtn"))}</button>` : ""}
       <button class="btn ghost small" data-act="get" title="${esc(T("download"))}">↓</button>
       <button class="btn ghost small" data-act="ren" title="${esc(T("rename"))}">✎</button>
       <button class="btn ghost small" data-act="del" title="${esc(T("delete"))}">🗑</button></td>`;

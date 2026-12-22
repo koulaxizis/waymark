@@ -188,6 +188,12 @@ func TestPicturesAndVideo(t *testing.T) {
 		json.Unmarshal(raw, &st)
 		return st
 	}
+	// The Controller offers Check on a folder too (found on Windows 22/12).
+	raw, err := c.Call(id, proto.CmdFileCheck, proto.CheckArgs{Path: "Φωτογραφίες"})
+	var fres proto.Check
+	if err != nil || json.Unmarshal(raw, &fres) != nil || len(fres.Items) == 0 {
+		t.Fatalf("check a folder: %s %v", raw, err)
+	}
 	if _, err := c.Call(id, proto.CmdPresOpen, proto.OpenArgs{Path: "Φωτογραφίες"}); err != nil {
 		t.Fatalf("open a folder: %v", err)
 	}
