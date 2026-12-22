@@ -44,6 +44,81 @@ jobs:
           cd e2e && npm install --no-save --no-audit --no-fund playwright@1.49.1 && npx playwright install --with-deps chromium
           cd .. && go test -tags browser -count=1 -v ./e2e
 
+
+  windows-standard-user:
+    # The shared packages' tests and the diagnostics, run as a new local
+    # Standard user (no admin rights), the account many venues hand out.
+    # The password is random, masked and lives only for this job.
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version-file: app/go.mod
+          cache-dependency-path: app/go.sum
+      - name: Build the test binaries
+        shell: pwsh
+        working-directory: app
+        run: |
+          New-Item -ItemType Directory -Force C:\wmt\bin, C:\wmt\out | Out-Null
+          $pk = go list -f '{{if .TestGoFiles}}{{.Name}}{{end}}' ./internal/... | Where-Object { $_ }
+          foreach ($p in $pk) {
+            go test -c -o "C:\wmt\bin\$p.test.exe" "./internal/$p"
+            if ($LASTEXITCODE) { throw "build $p" }
+          }
+      - name: Run them as a Standard user
+        shell: pwsh
+        run: |
+          $b = New-Object byte[] 24
+          [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b)
+          $pw = [Convert]::ToBase64String($b) + 'aA1!'
+          Write-Output "::add-mask::$pw"
+          $sec = ConvertTo-SecureString $pw -AsPlainText -Force
+          New-LocalUser -Name wmstd -Password $sec -PasswordNeverExpires | Out-Null
+          Add-LocalGroupMember -Group Users -Member wmstd
+          icacls C:\wmt /grant "wmstd:(OI)(CI)RX" | Out-Null
+          icacls C:\wmt\out /grant "wmstd:(OI)(CI)M" | Out-Null
+          @'
+          $o = 'C:\wmt\out'
+          # Start-Process -Credential passes on the runner's environment:
+          # point the profile folders at the Standard user's own.
+          $prof = [Environment]::GetFolderPath('UserProfile')
+          $env:USERPROFILE = $prof; $env:HOMEDRIVE = $prof.Substring(0, 2); $env:HOMEPATH = $prof.Substring(2)
+          $env:USERNAME = 'wmstd'; $env:APPDATA = "$prof\AppData\Roaming"; $env:LOCALAPPDATA = "$prof\AppData\Local"
+          $env:TEMP = "$prof\AppData\Local\Temp"; $env:TMP = $env:TEMP
+          New-Item -ItemType Directory -Force $env:TEMP, $env:APPDATA | Out-Null
+          $p = [Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
+          "admin=$($p.IsInRole('Administrators')) user=$($p.Identity.Name)" > "$o\who.txt"
+          $env:WAYMARK_DIAG_PRINT = '1'
+          $sum = @()
+          foreach ($t in Get-ChildItem C:\wmt\bin\*.test.exe) {
+            Push-Location $env:TEMP
+            & $t.FullName '-test.v' '-test.timeout=5m' > "$o\$($t.BaseName).txt" 2>&1
+            $sum += "$($t.BaseName) exit=$LASTEXITCODE"
+            Pop-Location
+          }
+          $sum | Set-Content "$o\summary.txt"
+          '@ | Set-Content -Encoding utf8 C:\wmt\run.ps1
+          $cred = New-Object System.Management.Automation.PSCredential('wmstd', $sec)
+          try {
+            $pr = Start-Process powershell.exe -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File','C:\wmt\run.ps1' `
+              -Credential $cred -LoadUserProfile -WorkingDirectory C:\wmt\out -PassThru
+            if (-not $pr.WaitForExit(900000)) { $pr.Kill(); throw 'timed out' }
+          } finally {
+            Remove-LocalUser wmstd
+          }
+          Get-Content C:\wmt\out\who.txt
+          if (Select-String -Path C:\wmt\out\who.txt -Pattern 'admin=True') { throw 'ran with admin rights' }
+          Get-Content C:\wmt\out\summary.txt
+          Get-Content C:\wmt\out\diag.test.txt | Select-String -Pattern '^\s*\[(OK|INFO|WARN|FAIL)\]'
+          $bad = Select-String -Path C:\wmt\out\summary.txt -Pattern 'exit=(?!0$)'
+          foreach ($l in $bad) {
+            $n = ($l.Line -split ' ')[0]
+            Write-Output "=== $n"; Get-Content "C:\wmt\out\$n.txt" -Tail 60
+          }
+          if ($bad -or (Get-Content C:\wmt\out\summary.txt).Count -lt 10) { throw 'tests failed as a Standard user' }
+
   desktop:
     # The desktop app needs CGO and the system WebView on Linux and macOS,
     # so these build natively. The drivers there are Impress, the built-in
