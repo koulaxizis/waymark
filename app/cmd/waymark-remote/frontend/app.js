@@ -2,6 +2,7 @@
 // Wails bindings (window.go.main.App) and events (window.runtime).
 import { T, setLang, lang, applyI18n, errText } from "./i18n.js";
 import * as viewer from "./viewer.js";
+import { initLive, liveState, liveEvent, liveShown, liveActive } from "./live.js";
 import { initTimer, redrawTimer, initPreview, updatePreview, initScreen, showScreen, initCheck, runCheck, redrawCheck, OPENABLE, initMedia, updateMedia, fmtTime } from "./stage.js";
 
 const go = () => window.go.main.App;
@@ -524,6 +525,7 @@ function initController() {
   on("ctrl:event", ({ agent, event }) => {
     if (event.kind === "file.new" && agent === selected) loadFiles();
     if (event.kind === "control.taken") cmdMsg(T("takenBySupervisor", event.by?.name || ""));
+    if (agent === selected) liveEvent(event);
   });
   on("ctrl:progress", renderProgress);
   on("ctrl:refresh", (id) => id === selected && loadFiles());
@@ -535,6 +537,19 @@ function initController() {
   $("tabPres").onclick = () => tab("pres");
   $("tabFiles").onclick = () => { tab("files"); loadFiles(); };
   $("tabScreen").onclick = () => tab("screen");
+  // Full control (0.3): the live picture with mouse and keyboard.
+  const liveCall = async (c, args) => {
+    if (!selected) return { code: "LINK" };
+    const r = await go().CtrlCall(selected, c, args ?? null);
+    return r && r.code ? { code: r.code, err: r.err } : { data: r.data };
+  };
+  initLive({
+    call: liveCall,
+    errText: (r) => errText(r.code, r.err),
+    mayAsk: () => { const a = agentById(selected); return !!a && a.online && a.role !== "secretariat"; },
+    holder: () => !!agentById(selected)?.holder,
+    take: () => liveCall("control.take", null),
+  });
   initScreen(async (a) => {
     if (!selected) return { code: "LINK" };
     const r = await go().CtrlCall(selected, "screen.shot", a);
@@ -568,7 +583,7 @@ function initController() {
   $("gotoNum").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("bGoto").click(); } });
   // Clicker keys: arrows, PageUp/PageDown, B, Esc, F5.
   document.addEventListener("keydown", (e) => {
-    if (!selected || $("paneFiles").hidden === false || e.target.matches("input,select,textarea") || document.querySelector("dialog[open]")) return;
+    if (!selected || liveActive() && !$("paneScreen").hidden || $("paneFiles").hidden === false || e.target.matches("input,select,textarea") || document.querySelector("dialog[open]")) return;
     const map = { ArrowRight: "pres.next", PageDown: "pres.next", " ": "pres.next", ArrowLeft: "pres.prev", PageUp: "pres.prev", Escape: "pres.end", F5: "pres.start" };
     if (e.key === " " && agentById(selected)?.state?.kind === "video") { e.preventDefault(); cmd("pres.media", { act: "toggle" })(); }
     else if (map[e.key]) { e.preventDefault(); cmd(map[e.key])(); }
@@ -662,7 +677,7 @@ function select(id) {
 
 function renderPanel() {
   const a = agentById(selected);
-  if (!a) { $("agentPanel").hidden = true; selected = null; return; }
+  if (!a) { $("agentPanel").hidden = true; selected = null; liveState("", null); return; }
   const s = a.state || {};
   $("pName").textContent = a.name;
   $("pInfo").innerHTML = `${esc(T("role_" + a.role))} · ${a.online ? `<span class="status ok">${esc(T("online"))}</span>` : `<span class="status err">${esc(T("offline"))}</span>`}` +
@@ -683,6 +698,7 @@ function renderPanel() {
   document.querySelectorAll("#panePres .pad button").forEach((b) => (b.disabled = !a.online || !a.holder));
   $("bBlack").textContent = s.status === "black" ? T("unblack") : T("black");
   updatePreview({ ...s, file: s.file ? a.id + "/" + s.file : "" }, canPres && a.online);
+  liveState(a.id, a.online ? s : null);
 }
 
 function tab(which) {
@@ -692,7 +708,7 @@ function tab(which) {
   $("panePres").hidden = which !== "pres";
   $("paneFiles").hidden = which !== "files";
   $("paneScreen").hidden = which !== "screen";
-  showScreen(which === "screen");
+  showScreen(which === "screen" && !liveShown(which === "screen"));
 }
 
 function cmdMsg(text) {

@@ -299,9 +299,9 @@ func (m *macInjector) Probe() error {
 func (m *macInjector) Close() error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if m.src != nil {
+	if m.src != 0 {
 		C.CFRelease(C.CFTypeRef(m.src))
-		m.src = nil
+		m.src = 0
 	}
 	return nil
 }

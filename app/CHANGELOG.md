@@ -2,9 +2,9 @@
 
 All notable changes to Waymark Remote. Versions follow `MAJOR.MINOR.PATCH`.
 
-## 0.3.0 (unreleased): full control, Agent side
+## 0.3.0 (unreleased): full control
 
-Full control of the presenter's computer from the Controller: live screen, mouse and keyboard (Proposal 19, wave 0.3a, approved by Chris on 2026-12-23). This part is the Agent; the Controller's live view follows in the next change.
+Full control of the presenter's computer from the Controller: live screen, mouse and keyboard (Proposal 19, wave 0.3a, approved by Chris on 2026-12-23).
 
 - Off by default. The presenter turns on "Allow requests for full control" in the Agent; only an operator or supervisor who holds the control key can ask, and the presenter is asked every time: Allow, View only or No (no answer in 30 seconds is No).
 - While someone has control, a small window stays on top of everything, the slide show included, with who it is and a Stop button; Ctrl+Alt+Q (Ctrl+Option+Q on a Mac) stops it from the keyboard. If the presenter moves the mouse or types, remote input pauses for a second.
@@ -12,9 +12,11 @@ Full control of the presenter's computer from the Controller: live screen, mouse
 - Live picture: only the parts of the screen that changed are sent, as JPEG, at up to 25 pictures a second, smaller on a relay, a phone network or Bluetooth. No video codec, so the builds stay portable.
 - Input: Windows through SendInput (Greek and any other text typed as characters, so the keyboard layout does not matter; an administrator window or UAC is reported, not worked around), Linux on X11 through XTest (characters the layout lacks are mapped for a moment; Wayland is not supported and says so), macOS through Quartz events after the presenter allows Accessibility.
 - Everything a Controller sends is checked: closed list of commands, role table, sequence numbers, at most 64 events and 120 a second, screen coordinates as fractions, known key names only, text of at most 256 characters without control characters.
+- Controller (desktop app, browser and phone): a "Full control" button on the Screen tab asks the presenter, takes the control key first if needed, and then draws the live picture with the pointer on it. Click the picture to use the mouse and keyboard; letters are sent as text, so Greek typed on the Controller arrives as Greek. Full screen, a bar of special keys (Esc, Tab, arrows, F5, Win/⌘, Alt+Tab, Ctrl+C/V/Z), a text box for phones, and a trackpad mode for touch: one finger moves the pointer, a tap clicks, two fingers scroll or right-click, hold then drag to drag. "End control" gives it back.
+- Input and pictures are never sent again after a lost link, so a reconnect does not press keys the operator no longer means.
 - Diagnostics has a "Full control self-test": it opens the input API, moves the pointer for a moment and puts it back, sends a key no keyboard has (F24) and measures the live picture.
 
-Tested here: unit and fuzz tests of the protocol, picture encoder and input checks, the whole Agent against fake input, and real injection into an X server (Xvfb) with Greek text. Not tested on real hardware yet: Windows desktop (CI only), macOS (the code is compiled by CI but never run), two physical computers, the Xiaomi phone.
+Tested here: unit and fuzz tests of the protocol, picture encoder and input checks, the whole Agent against fake input, real injection into an X server (Xvfb) with Greek text, and the browser Controller in headless Chromium against a real Agent (ask, live picture, click, typing, Ctrl+C, Greek text, right click, end). Not tested on real hardware yet: Windows desktop (CI only), macOS (the code is compiled by CI but never run), two physical computers, the Xiaomi phone.
 
 ## 0.2.3-beta.1
 

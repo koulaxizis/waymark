@@ -10,6 +10,7 @@
 // reload, a new address) comes back without a new QR (Proposal 13).
 import { T, setLang, lang, applyI18n, errText } from "./i18n.js";
 import { Sha256 } from "./sha256.js";
+import { initLive, liveState, liveEvent, liveShown, liveActive } from "./live.js";
 import { initTimer, redrawTimer, initPreview, updatePreview, initScreen, showScreen, initCheck, runCheck, redrawCheck, OPENABLE, initMedia, updateMedia } from "./stage.js";
 
 const $ = (id) => document.getElementById(id);
@@ -378,6 +379,7 @@ async function onMsg(m) {
     case "event":
       if (m.data?.kind === "file.new") loadFiles();
       if (m.data?.kind === "control.taken") cmdMsg(T("takenBySupervisor", m.data.by?.name || ""));
+      liveEvent(m.data);
       return;
     case "bye":
       forgetR();
@@ -815,7 +817,9 @@ function call(cmd, args, timeout = 15000, stream) {
     const id = rid();
     const m = { v: VERSION, t: "cmd", id, cmd };
     if (args !== undefined && args !== null) m.args = args;
-    if (cmd.startsWith("pres.")) m.seq = ++seq;
+    // Full control commands are numbered too, so a late batch of input is
+    // dropped; they are never sent again on a new link.
+    if (cmd.startsWith("pres.") || cmd.startsWith("remote.")) m.seq = ++seq;
     const timer = setTimeout(() => { if (pending.delete(id)) resolve({ t: "error", code: "LINK" }); }, timeout);
     pending.set(id, { resolve, stream, timer });
     try { send(m); } catch { pending.delete(id); clearTimeout(timer); resolve({ t: "error", code: "LINK" }); }
@@ -877,6 +881,7 @@ function renderLive() {
   document.querySelectorAll("#panePres .pad button").forEach((b) => (b.disabled = !holder));
   $("bBlack").textContent = s.status === "black" ? T("unblack") : T("black");
   updatePreview(s, canPres);
+  liveState(agent.id || "agent", s);
   renderTop();
   if (!$("paneFiles").hidden) renderFiles();
 }
@@ -888,7 +893,7 @@ function tab(which) {
   $("panePres").hidden = which !== "pres";
   $("paneFiles").hidden = which !== "files";
   $("paneScreen").hidden = which !== "screen";
-  showScreen(which === "screen");
+  showScreen(which === "screen" && !liveShown(which === "screen"));
 }
 
 let cmdTimer = null;
@@ -924,6 +929,19 @@ function wireLive() {
   $("tabPres").onclick = () => tab("pres");
   $("tabFiles").onclick = () => { tab("files"); loadFiles(); };
   $("tabScreen").onclick = () => tab("screen");
+  // Full control (0.3): the live picture with mouse, keyboard and touch.
+  const liveCall = async (c, args, timeout) => {
+    if (phase !== "live" || !dc) return { code: "LINK" };
+    const r = await call(c, args, timeout || 15000);
+    return r.t === "ok" ? { data: r.data } : { code: r.code, err: r.err };
+  };
+  initLive({
+    call: liveCall,
+    errText: errMsg,
+    mayAsk: () => phase === "live" && agent?.role !== "secretariat",
+    holder: isHolder,
+    take: () => liveCall("control.take"),
+  });
   initScreen(async (a) => {
     if (phase !== "live" || !dc) return { code: "LINK" };
     const r = await call("screen.shot", a, 15000);
@@ -956,7 +974,7 @@ function wireLive() {
   $("gotoNum").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("bGoto").click(); } });
   // Clicker keys on a laptop browser: arrows, PageUp/PageDown, B, Esc, F5.
   document.addEventListener("keydown", (e) => {
-    if (phase !== "live" || !$("paneFiles").hidden || e.target.matches("input,select,textarea") || document.querySelector("dialog[open]")) return;
+    if (phase !== "live" || liveActive() && !$("paneScreen").hidden || !$("paneFiles").hidden || e.target.matches("input,select,textarea") || document.querySelector("dialog[open]")) return;
     const map = { ArrowRight: "pres.next", PageDown: "pres.next", " ": "pres.next", ArrowLeft: "pres.prev", PageUp: "pres.prev", Escape: "pres.end", F5: "pres.start" };
     if (e.key === " " && agent?.state?.kind === "video") { e.preventDefault(); cmd("pres.media", { act: "toggle" })(); }
     else if (map[e.key]) { e.preventDefault(); cmd(map[e.key])(); }
@@ -1205,6 +1223,7 @@ function progress(up, path, total) {
 function ended(key, detail) {
   if (phase === "ended") return;
   phase = "ended";
+  liveState("", null);
   linking = false;
   kick && kick();
   clearInterval(pinger);

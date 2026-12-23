@@ -108,7 +108,9 @@ type pend struct {
 }
 
 // keepsOverLoss tells which pending commands wait for the next link.
-func (p *pend) keepsOverLoss() bool { return p.msg.Seq > 0 }
+// Full control input and pictures never wait: input sent again on a new
+// link would press keys the operator no longer means.
+func (p *pend) keepsOverLoss() bool { return p.msg.Seq > 0 && !proto.IsRemote(p.msg.Cmd) }
 
 // dropPending fails the commands that cannot wait, or all of them, and
 // remembers when the rest started waiting. Call with a.mu held.
@@ -447,6 +449,10 @@ func (e *CallError) Error() string { return e.Code + ": " + e.Msg }
 func timeoutOf(cmd string) time.Duration {
 	if cmd == proto.CmdFileCheck || cmd == proto.CmdFileFix {
 		return 4 * CallTimeout
+	}
+	if cmd == proto.CmdRemoteAsk {
+		// The presenter has RemoteAskWait seconds to answer.
+		return time.Duration(proto.RemoteAskWait)*time.Second + CallTimeout
 	}
 	return CallTimeout
 }

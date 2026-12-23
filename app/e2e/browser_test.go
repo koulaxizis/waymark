@@ -13,6 +13,8 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"fmt"
+	"image"
+	"image/color"
 	"io"
 	"net"
 	"net/http"
@@ -32,6 +34,7 @@ import (
 	"github.com/koulaxizis/waymark/app/internal/pres"
 	"github.com/koulaxizis/waymark/app/internal/proto"
 	"github.com/koulaxizis/waymark/app/internal/relay"
+	"github.com/koulaxizis/waymark/app/internal/remote"
 	"github.com/koulaxizis/waymark/app/internal/rtc"
 )
 
@@ -96,7 +99,61 @@ func (u *ui) Prompt(sas, name string, role proto.Role) (proto.Role, bool) {
 	u.t.Logf("prompt: %s as %s, SAS %s", name, role, sas)
 	return role, true
 }
-func (u *ui) State(proto.State)              {}
+func (u *ui) State(proto.State)                   {}
+func (u *ui) AskRemote(string, proto.Role) string { return proto.RemoteFull }
+func (u *ui) RemoteChanged(r *proto.Remote)       { u.t.Logf("remote: %+v", r) }
+
+// rec stands in for the system input API and writes down what it is told.
+type rec struct {
+	mu   sync.Mutex
+	log  []string
+	x, y int
+}
+
+func (r *rec) add(f string, a ...any) {
+	r.mu.Lock()
+	r.log = append(r.log, fmt.Sprintf(f, a...))
+	r.mu.Unlock()
+}
+func (r *rec) Bounds(int) (image.Rectangle, error) { return image.Rect(0, 0, 1280, 720), nil }
+func (r *rec) Move(x, y int) error {
+	r.mu.Lock()
+	r.x, r.y = x, y
+	r.mu.Unlock()
+	r.add("move %d %d", x, y)
+	return nil
+}
+func (r *rec) Button(b int, down bool) error { r.add("button %d %v", b, down); return nil }
+func (r *rec) Wheel(dx, dy int) error        { r.add("wheel %d %d", dx, dy); return nil }
+func (r *rec) Key(code string, down bool) error {
+	r.add("key %s %v", code, down)
+	return nil
+}
+func (r *rec) Text(s string) error { r.add("text %s", s); return nil }
+func (r *rec) Cursor() (int, int, bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.x, r.y, true
+}
+func (r *rec) LocalInput() time.Time { return time.Time{} }
+func (r *rec) Probe() error          { return nil }
+func (r *rec) Close() error          { return nil }
+func (r *rec) all() string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return strings.Join(r.log, "\n")
+}
+
+// desk is a 1280×720 "desktop": stripes the live view must draw.
+func desk(int) (image.Image, int, error) {
+	m := image.NewRGBA(image.Rect(0, 0, 1280, 720))
+	for y := 0; y < 720; y++ {
+		for x := 0; x < 1280; x++ {
+			m.Set(x, y, color.RGBA{uint8(x / 5), uint8(y / 3), 120, 255})
+		}
+	}
+	return m, 1, nil
+}
 func (u *ui) Event(proto.Event)              {}
 func (u *ui) Log(format string, args ...any) { u.t.Logf("agent: "+format, args...) }
 
@@ -142,6 +199,11 @@ func TestBrowserController(t *testing.T) {
 	})
 	defer ag.Close()
 	ag.SetBT(rtc.BTAddr)
+	// Full control (0.3): the presenter allows it, the input is recorded.
+	in := &rec{}
+	ag.SetGrab(desk)
+	ag.SetInjector(func() (remote.Injector, error) { return in, nil })
+	ag.AllowRemote(true)
 
 	inv, err := rtc.NewInvite(ag.Name)
 	if err != nil {
@@ -205,7 +267,7 @@ func TestBrowserController(t *testing.T) {
 	var res struct {
 		SAS, Slide, Resumed, Relayed, DownloadSHA string
 		Notes, RelayNotes, Timer, Screen, Check   string
-		Bluetooth                                 string
+		Bluetooth, Live, LiveEnd                  string
 	}
 	lines := strings.Split(strings.TrimSpace(stdout.String()), "\n")
 	if err := json.Unmarshal([]byte(lines[len(lines)-1]), &res); err != nil {
@@ -238,12 +300,29 @@ func TestBrowserController(t *testing.T) {
 	if res.Screen != "1280×720" {
 		t.Errorf("screen view: %q", res.Screen)
 	}
+	if !strings.Contains(res.Live, "×") {
+		t.Errorf("live view: %q", res.Live)
+	}
+	if res.LiveEnd == "" {
+		t.Errorf("full control did not end on the page")
+	}
+	got := in.all()
+	t.Logf("input:\n%s", got)
+	for _, want := range []string{"button 0 true", "button 0 false", "text Hi 1!", "text Γειά σου", "key ControlLeft true", "key KeyC true", "key KeyC false", "key ControlLeft false", "button 2 true"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("the Agent never got %q", want)
+		}
+	}
+	// The centre of the picture is the centre of the screen.
+	if !strings.Contains(got, "move 640 360") || !strings.Contains(got, "move 320 180") {
+		t.Errorf("the clicks did not land where the picture showed them")
+	}
 	if res.Relayed != "4 / 5" {
 		t.Errorf("slide over the relay: %q (the page did not come back over it)", res.Relayed)
 	}
-	got, err := os.ReadFile(filepath.Join(dir, "notes.txt"))
-	if err != nil || !bytes.Equal(got, upData) {
-		t.Errorf("upload did not arrive intact (%v, %d bytes)", err, len(got))
+	gotUp, err := os.ReadFile(filepath.Join(dir, "notes.txt"))
+	if err != nil || !bytes.Equal(gotUp, upData) {
+		t.Errorf("upload did not arrive intact (%v, %d bytes)", err, len(gotUp))
 	}
 	dl, err := os.ReadFile(filepath.Join(out, "big.bin"))
 	if err != nil || !bytes.Equal(dl, big) {

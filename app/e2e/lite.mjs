@@ -14,7 +14,9 @@ const shots = process.env.WM_SHOTS;
 // Controller resolves those on a real network, not in a container.
 const browser = await chromium.launch({ args: ["--disable-features=WebRtcHideLocalIpsWithMdns"] });
 try {
-  const ctx = await browser.newContext();
+  // bypassCSP: a waitForFunction that polls more than once is run with eval,
+  // which the page's own policy refuses.
+  const ctx = await browser.newContext({ bypassCSP: true });
   const page = await ctx.newPage();
   const shot = async (n) => shots && page.screenshot({ path: join(shots, "lite-" + n + ".png"), fullPage: true });
   // A folder picker cannot be clicked headless: hand out a folder of the

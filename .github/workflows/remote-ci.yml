@@ -74,7 +74,10 @@ jobs:
       - name: Full control on the Windows desktop (SendInput into a test window)
         # Skips by itself when the runner has no interactive desktop.
         shell: pwsh
-        run: '& C:\wmt\bin\remote.test.exe -test.run WindowsInput -test.v -test.count=1; if ($LASTEXITCODE) { exit 1 }'
+        # Quoted: PowerShell splits a bare -test.run at the dot.
+        run: |
+          & C:\wmt\bin\remote.test.exe '-test.run=WindowsInput' '-test.v' '-test.count=1'
+          if ($LASTEXITCODE) { exit 1 }
       - name: Run them as a Standard user
         shell: pwsh
         run: |
