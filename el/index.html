@@ -305,6 +305,23 @@
   .controls { flex-wrap: wrap; }
   footer a:hover { color: var(--primary-hover); }
 
+  /* Downloads: one button per system; the visitor's own system is the filled one. */
+  .dls { list-style: none; margin: 1.5rem 0 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; }
+  @media (min-width: 48rem) { .dls { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  .btn.dl { width: 100%; justify-content: flex-start; height: auto; min-height: 3.5rem; padding: .75rem 1rem; gap: .75rem; text-decoration: none; color: var(--text); }
+  .btn.dl svg { width: 1.375rem; height: 1.375rem; flex: none; }
+  .btn.dl span { display: flex; flex-direction: column; text-align: left; }
+  .btn.dl small { color: var(--text-secondary); font-weight: 400; }
+  .dls li.mine .btn.dl { background: var(--primary); color: var(--on-primary); border-color: transparent; }
+  .dls li.mine .btn.dl small { color: inherit; opacity: .85; }
+  .dl-more { margin-top: 1.25rem; }
+  #download a:not(.btn) { color: var(--primary); text-underline-offset: .2em; }
+  .feedback { margin-top: 2rem; padding: 1.25rem 1.5rem; border-radius: .875rem; background: var(--surface); border: 1px solid var(--border); }
+  .feedback h3 { margin: 0 0 .5rem; }
+  .feedback p { margin: 0; color: var(--text-secondary); }
+  .feedback .hero-cta { margin-top: 1rem; }
+  .feedback .btn { text-decoration: none; }
+  .dl-help { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.25rem; margin: 1.25rem 0 0; }
   /* Dialogs: native <dialog>, opened by buttons with data-open. Esc and the close button close them. */
   dialog.sheet { width: min(60rem, calc(100% - 1.5rem)); max-height: calc(100% - 1.5rem); padding: 0; color: var(--text);
     background: var(--surface); border: 1px solid var(--border-strong); border-radius: 1rem; box-shadow: 0 2rem 5rem -1rem rgb(0 0 0 / .6); }
@@ -371,7 +388,8 @@
       <span lang="en">Waymark is a free, open-source suite of lightweight tools for sound engineering, AV and conferences. Every tool runs locally and offline, with no installation, no accounts and no cloud server needed.</span>
       <span lang="el">Το Waymark είναι μια δωρεάν σειρά ελαφριών εργαλείων ανοιχτού κώδικα για ηχοληψία, οπτικοακουστικά και συνέδρια. Κάθε εργαλείο τρέχει τοπικά και offline, χωρίς εγκατάσταση, λογαριασμούς ή ανάγκη για cloud server.</span>
     </p>
-    <p class="hero-cta"><a class="btn primary" href="#how"><span lang="en">See how Remote works</span><span lang="el">Δες πώς δουλεύει το Remote</span></a>
+    <p class="hero-cta"><a class="btn primary" href="#download"><span lang="en">Download the beta</span><span lang="el">Κατέβασε τη beta</span></a>
+      <a class="btn" href="#how"><span lang="en">See how Remote works</span><span lang="el">Δες πώς δουλεύει το Remote</span></a>
       <button class="btn" type="button" data-open="dlg-video"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg><span lang="en">Watch the video · 0:36</span><span lang="el">Δες το βίντεο · 0:36</span></button></p>
    </div>
     <figure class="devices">
@@ -501,6 +519,43 @@
           <h3><span lang="en">Safe by default</span><span lang="el">Ασφαλές από προεπιλογή</span></h3>
           <p><span lang="en">No connection without pairing on the speaker's laptop, a visible sign while connected and one click to disconnect. Everything is encrypted and stays inside the local network.</span><span lang="el">Καμία σύνδεση χωρίς ζευγάρωμα στο laptop του ομιλητή, ορατή ένδειξη όσο διαρκεί και αποσύνδεση με ένα κλικ. Όλα ταξιδεύουν κρυπτογραφημένα και μένουν μέσα στο τοπικό δίκτυο.</span></p>
         </div>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="h-download" id="download">
+    <div class="wrap">
+      <p class="eyebrow"><span lang="en">Public beta</span><span lang="el">Δημόσια beta</span></p>
+      <h2 id="h-download"><span lang="en">Download Waymark Remote</span><span lang="el">Κατέβασε το Waymark Remote</span></h2>
+      <p class="intro">
+        <span lang="en">Version 0.2.3-beta.1. One file per system: nothing to install and no admin rights. It is a beta: not yet tried on every kind of hardware, and PowerPoint is untested. Tell us how it went, below.</span>
+        <span lang="el">Έκδοση 0.2.3-beta.1. Ένα αρχείο για κάθε σύστημα: τίποτα για εγκατάσταση και χωρίς δικαιώματα διαχειριστή. Είναι beta: δεν έχει δοκιμαστεί ακόμα σε κάθε είδος υλικού, και το PowerPoint δεν έχει ελεγχθεί. Πες μας πώς σου πήγε, εδώ από κάτω.</span>
+      </p>
+      <ul class="dls">
+        <li data-os="win"><a class="btn dl" href="https://github.com/koulaxizis/waymark/releases/download/v0.2.3-beta.1/WaymarkRemote-0.2.3-beta.1-windows-x64.exe"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span><b>Windows 10 / 11</b><small>.exe · 21 MB</small></span></a></li>
+        <li data-os="mac"><a class="btn dl" href="https://github.com/koulaxizis/waymark/releases/download/v0.2.3-beta.1/WaymarkRemote-0.2.3-beta.1-macos.zip"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span><b>macOS</b><small>.zip · 17 MB</small></span></a></li>
+        <li data-os="linux"><a class="btn dl" href="https://github.com/koulaxizis/waymark/releases/download/v0.2.3-beta.1/WaymarkRemote-0.2.3-beta.1-linux-x86_64.AppImage"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span><b>Linux</b><small>AppImage · 9 MB</small></span></a></li>
+      </ul>
+      <div class="grid two dl-more">
+        <div class="card">
+          <h3><span lang="en">Android</span><span lang="el">Android</span></h3>
+          <p><span lang="en">Install <a href="https://koulaxizis.gr/#koulaxizis-apps" rel="noopener">Koulaxizis Apps</a> and add Waymark from it. F-Droid, Droid-ify and Obtainium work with the same repository.</span><span lang="el">Εγκατάστησε το <a href="https://koulaxizis.gr/#koulaxizis-apps" rel="noopener">Koulaxizis Apps</a> και πρόσθεσε από εκεί το Waymark. Τα F-Droid, Droid-ify και Obtainium δουλεύουν με το ίδιο αποθετήριο.</span></p>
+        </div>
+        <div class="card">
+          <h3><span lang="en">iPhone, iPad or any browser</span><span lang="el">iPhone, iPad ή οποιοσδήποτε browser</span></h3>
+          <p><span lang="en">The Controller runs in the browser: open <a href="/remote/">waymarked.site/remote/</a> on the same network as the Agent.</span><span lang="el">Ο Controller τρέχει στον browser: άνοιξε το <a href="/remote/">waymarked.site/remote/</a> στο ίδιο δίκτυο με το Agent.</span></p>
+        </div>
+      </div>
+      <p class="dl-help">
+        <button class="btn" type="button" data-open="dlg-guide" data-first="1"><span lang="en">First time opening it?</span><span lang="el">Πρώτη φορά που το ανοίγεις;</span></button>
+        <a href="https://github.com/koulaxizis/waymark/releases/download/v0.2.3-beta.1/SHA256SUMS.txt">SHA256SUMS.txt</a>
+        <a href="https://github.com/koulaxizis/waymark/releases/tag/v0.2.3-beta.1"><span lang="en">Release notes and the relay</span><span lang="el">Σημειώσεις έκδοσης και το relay</span></a>
+      </p>
+      <div class="feedback">
+        <h3><span lang="en">Tried it? Tell us how it went</span><span lang="el">Το δοκίμασες; Πες μας πώς πήγε</span></h3>
+        <p><span lang="en">Every report from a real room helps: what worked, what failed, on which computer and network. Two short forms on GitHub (a free account is needed). Please leave out file names, addresses, pairing codes and keys.</span><span lang="el">Κάθε αναφορά από πραγματική αίθουσα βοηθά: τι δούλεψε, τι απέτυχε, σε ποιον υπολογιστή και ποιο δίκτυο. Δύο σύντομες φόρμες στο GitHub (χρειάζεται δωρεάν λογαριασμός). Μη γράφεις ονόματα αρχείων, διευθύνσεις, κωδικούς ζεύξης ή κλειδιά.</span></p>
+        <p class="hero-cta"><a class="btn primary" href="https://github.com/koulaxizis/waymark/issues/new?template=bug.yml"><span lang="en">Something did not work</span><span lang="el">Κάτι δεν δούλεψε</span></a>
+          <a class="btn" href="https://github.com/koulaxizis/waymark/issues/new?template=idea.yml"><span lang="en">An idea</span><span lang="el">Μια ιδέα</span></a></p>
       </div>
     </div>
   </section>
@@ -715,6 +770,10 @@
       io.observe(trail);
     } else if (trail) { trail.classList.add('seen'); }
 
+    /* Downloads: fill the button of the visitor's own system (a guess from the browser; all stay available). */
+    var ua = navigator.userAgent, mine = /Windows/.test(ua) ? 'win' : /Mac OS X/.test(ua) && !/iPhone|iPad/.test(ua) ? 'mac' : /Linux/.test(ua) && !/Android/.test(ua) ? 'linux' : null;
+    if (mine) { var li = document.querySelector('.dls li[data-os="' + mine + '"]'); if (li) li.classList.add('mine'); }
+
     /* Dialogs: the video gets its language's file only when opened, and stops when closed. */
     document.querySelectorAll('[data-open]').forEach(function (b) {
       var dlg = document.getElementById(b.dataset.open);
@@ -725,6 +784,7 @@
           var l = d.lang === 'el' ? 'el' : 'en';
           if (v.dataset.lang !== l) { v.poster = v.dataset['poster' + (l === 'el' ? 'El' : 'En')]; v.src = v.dataset['src' + (l === 'el' ? 'El' : 'En')]; v.dataset.lang = l; }
         }
+        if (b.dataset.first) { var fd = dlg.querySelector('details.first'); if (fd) fd.open = true; }
         dlg.showModal();
       });
       dlg.addEventListener('close', function () { var v = dlg.querySelector('video'); if (v) v.pause(); b.focus(); });
