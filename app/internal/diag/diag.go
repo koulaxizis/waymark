@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/koulaxizis/waymark/app/internal/files"
 	"github.com/koulaxizis/waymark/app/internal/netif"
 )
 
@@ -151,6 +152,11 @@ func Run(in Input) Report {
 			add("folder", Fail, "the Agent folder cannot be written: %v", short(err))
 		} else {
 			add("folder", OK, "the Agent folder can be written")
+		}
+		if in.Folder != "" {
+			if svc := files.CloudSynced(in.Folder); svc != "" {
+				add("folder-cloud", Warn, "the Agent folder is synced by %s: presentations would leave this computer; choose a folder outside it", svc)
+			}
 		}
 		if in.ScreenOff {
 			add("screen-view", Info, "the presenter turned the screen view off")
