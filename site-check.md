@@ -6,4 +6,4 @@
 - https://waymarked.site/support/: 200
 - https://waymarked.site/media-kit/: 200
 - https://waymarked.site/privacy/: 200
-- local links and assets checked: 29, broken: 0
+- local links and assets checked: 36, broken: 0
