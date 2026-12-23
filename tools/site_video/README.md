@@ -17,4 +17,4 @@ Timing follows a 96 BPM grid (one bar = 2.5 s). The music bed comes from Audio W
 `ffmpeg -i assets/video/remote-en.mp4 -i bed.wav -map 0:v -map 1:a -c:v copy -c:a aac -b:a 128k -shortest -movflags +faststart remote-en-music.mp4`.
 The 9:16 versions are for social posts and are not committed.
 
-The music is **not** under the repository's MIT licence: it may be used free for the Waymark site and videos only, with the credit "Music made in orOS Studio with NULL JSFX". See `assets/video/README.md`.
+The music is **not** under the repository's MIT licence: it is CC BY-NC-SA 4.0, credit "Music: Christos Koulaxizis, with Claude. Made in orOS Studio with NULL JSFX. CC BY-NC-SA 4.0". See `assets/video/README.md`.
