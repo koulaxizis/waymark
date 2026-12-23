@@ -69,27 +69,34 @@ await browser.close();
 // Share image and touch icon, from the page itself so they always match it.
 {
   const b2 = await chromium.launch();
-  // The share image: the 3D desk still (tools/site_3d/desk.py --shot og) with the page's own heading and fonts.
-  const og = await b2.newPage({ viewport: { width: 1200, height: 630 }, deviceScaleFactor: 1, colorScheme: "dark", locale: "en-US" });
-  await og.goto(BASE + "/?lang=en");
-  await og.evaluate(() => {
-    const brand = document.querySelector(".brand").cloneNode(true);
-    const h1 = document.querySelector("h1").cloneNode(true);
-    document.body.innerHTML = "";
-    document.body.style.cssText = "margin:0;width:1200px;height:630px;overflow:hidden;background:#090e0e url(/assets/3d/desk-og.webp) center/cover no-repeat";
-    const box = document.createElement("div");
-    box.style.cssText = "position:absolute;left:3.25rem;top:3.25rem;width:30rem";
-    h1.style.cssText = "font-size:3.75rem;line-height:1.05;margin:0 0 1.25rem";
-    const p = document.createElement("p");
-    p.textContent = "Free and open-source tools for sound, AV and conferences. Local and offline.";
-    p.style.cssText = "font-size:1.25rem;line-height:1.45;margin:0;color:var(--text-secondary);max-width:24rem";
-    brand.style.cssText = "position:absolute;left:3.25rem;bottom:2.75rem;font-size:1.375rem";
-    box.append(h1, p);
-    document.body.append(box, brand);
-  });
-  await og.waitForTimeout(800);
-  await og.screenshot({ path: "og-image.png" });
-  console.log("wrote og-image.png");
+  // The share images (English og-image.png, Greek og-image-el.png): the 3D desk still
+  // (tools/site_3d/desk.py --shot og) with the page's own heading and fonts.
+  for (const [lang, url, file, line] of [
+    ["en", "/", "og-image.png", "Free and open-source tools for sound, AV and conferences. Local and offline."],
+    ["el", "/el/", "og-image-el.png", "Δωρεάν εργαλεία ανοιχτού κώδικα για ήχο, οπτικοακουστικά και συνέδρια. Τοπικά και offline."],
+  ]) {
+    const og = await b2.newPage({ viewport: { width: 1200, height: 630 }, deviceScaleFactor: 1, colorScheme: "dark", locale: lang === "el" ? "el-GR" : "en-US" });
+    await og.goto(BASE + url);
+    await og.evaluate((line) => {
+      const brand = document.querySelector(".brand").cloneNode(true);
+      const h1 = document.querySelector("h1").cloneNode(true);
+      document.body.innerHTML = "";
+      document.body.style.cssText = "margin:0;width:1200px;height:630px;overflow:hidden;background:#090e0e url(/assets/3d/" + (document.documentElement.lang === "el" ? "desk-og-el" : "desk-og") + ".webp) center/cover no-repeat";
+      const box = document.createElement("div");
+      box.style.cssText = "position:absolute;left:3.25rem;top:3.25rem;width:30rem";
+      h1.style.cssText = "font-size:3.75rem;line-height:1.05;margin:0 0 1.25rem";
+      const p = document.createElement("p");
+      p.textContent = line;
+      p.style.cssText = "font-size:1.25rem;line-height:1.45;margin:0;color:var(--text-secondary);max-width:24rem";
+      brand.style.cssText = "position:absolute;left:3.25rem;bottom:2.75rem;font-size:1.375rem";
+      box.append(h1, p);
+      document.body.append(box, brand);
+    }, line);
+    await og.waitForTimeout(800);
+    await og.screenshot({ path: file });
+    console.log("wrote", file);
+    await og.close();
+  }
   const ic = await b2.newPage({ viewport: { width: 180, height: 180 } });
   await ic.setContent(`<body style="margin:0;background:#090e0e;display:grid;place-items:center;height:180px">
     <img src="${BASE}/favicon.svg" style="width:140px;height:140px"></body>`);
