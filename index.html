@@ -301,6 +301,30 @@
   .controls { flex-wrap: wrap; }
   footer a:hover { color: var(--primary-hover); }
 
+  /* Dialogs: native <dialog>, opened by buttons with data-open. Esc and the close button close them. */
+  dialog.sheet { width: min(60rem, calc(100% - 1.5rem)); max-height: calc(100% - 1.5rem); padding: 0; color: var(--text);
+    background: var(--surface); border: 1px solid var(--border-strong); border-radius: 1rem; box-shadow: 0 2rem 5rem -1rem rgb(0 0 0 / .6); }
+  dialog.sheet::backdrop { background: rgb(4 8 8 / .72); }
+  .sheet-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+    padding: .875rem 1rem .875rem 1.5rem; background: var(--surface); border-bottom: 1px solid var(--border); }
+  .sheet-head h2 { margin: 0; font-size: 1.375rem; }
+  .sheet-body { padding: 1.25rem 1.5rem 1.5rem; }
+  .sheet video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: .625rem; background: #090e0e; }
+  .sheet details { margin-top: 1rem; }
+  .sheet summary { cursor: pointer; font-weight: 600; color: var(--primary); }
+  .sheet summary:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; border-radius: .25rem; }
+  .sheet .note { color: var(--text-secondary); font-size: .9375rem; }
+  .steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; counter-reset: st; }
+  @media (min-width: 48rem) { .steps { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  .steps li { counter-increment: st; }
+  .steps img { display: block; width: 100%; height: auto; border-radius: .625rem; border: 1px solid var(--border); background: #090e0e; }
+  .steps h3 { margin: .75rem 0 .25rem; font-size: 1.0625rem; }
+  .steps h3::before { content: counter(st) " · "; color: var(--primary); }
+  .steps p { margin: 0; color: var(--text-secondary); font-size: .9375rem; }
+  .first h3 { font-size: 1rem; margin: 1rem 0 .25rem; }
+  .first ol { margin: 0; padding-left: 1.25rem; color: var(--text-secondary); font-size: .9375rem; }
+  .room-cta { margin: 1.25rem 0 0; }
+  .btn[data-open] { cursor: pointer; }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
@@ -343,7 +367,8 @@
       <span lang="en">Waymark is a free, open-source suite of lightweight tools for sound engineering, AV and conferences. Every tool runs locally and offline, with no installation, no accounts and no cloud server needed.</span>
       <span lang="el">Το Waymark είναι μια δωρεάν σειρά ελαφριών εργαλείων ανοιχτού κώδικα για ηχοληψία, οπτικοακουστικά και συνέδρια. Κάθε εργαλείο τρέχει τοπικά και offline, χωρίς εγκατάσταση, λογαριασμούς ή ανάγκη για cloud server.</span>
     </p>
-    <p class="hero-cta"><a class="btn primary" href="#how"><span lang="en">See how Remote works</span><span lang="el">Δες πώς δουλεύει το Remote</span></a></p>
+    <p class="hero-cta"><a class="btn primary" href="#how"><span lang="en">See how Remote works</span><span lang="el">Δες πώς δουλεύει το Remote</span></a>
+      <button class="btn" type="button" data-open="dlg-video"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg><span lang="en">Watch the video · 0:36</span><span lang="el">Δες το βίντεο · 0:36</span></button></p>
    </div>
     <figure class="devices">
       <div class="laptop">
@@ -461,6 +486,7 @@
             <p><span lang="en">Plays the presentation. Nobody connects without pairing here, a sign shows while someone is connected, and the speaker can lower or refuse any permission.</span><span lang="el">Παίζει την παρουσίαση. Κανείς δεν συνδέεται χωρίς ζευγάρωμα εδώ, μια ένδειξη φαίνεται όσο υπάρχει σύνδεση, και ο ομιλητής μπορεί να μειώσει ή να αρνηθεί κάθε άδεια.</span></p>
           </li>
         </ul>
+        <p class="room-cta"><button class="btn" type="button" data-open="dlg-guide"><span lang="en">Set up in 3 steps</span><span lang="el">Στήσιμο σε 3 βήματα</span></button></p>
       </div>
       <div class="grid two">
         <div class="card">
@@ -562,6 +588,76 @@
       </ul>
     </div>
   </section>
+  <dialog class="sheet" id="dlg-video" aria-labelledby="dlg-video-t">
+    <div class="sheet-head">
+      <h2 id="dlg-video-t"><span lang="en">Waymark Remote in 36 seconds</span><span lang="el">Το Waymark Remote σε 36 δευτερόλεπτα</span></h2>
+      <form method="dialog"><button class="btn" type="submit"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg><span lang="en">Close</span><span lang="el">Κλείσιμο</span></button></form>
+    </div>
+    <div class="sheet-body">
+      <video controls preload="none" playsinline width="1280" height="720" data-src-en="/assets/video/remote-en.mp4" data-src-el="/assets/video/remote-el.mp4"
+        data-poster-en="/assets/video/remote-en.webp" data-poster-el="/assets/video/remote-el.webp" aria-describedby="dlg-video-d"></video>
+      <p class="note" id="dlg-video-d"><span lang="en">No sound. Real Remote screens with sample texts; the QR code in it leads nowhere.</span><span lang="el">Χωρίς ήχο. Πραγματικές οθόνες του Remote με δείγματα κειμένων· το QR σε αυτό δεν οδηγεί πουθενά.</span></p>
+      <details>
+        <summary><span lang="en">The video as text</span><span lang="el">Το βίντεο σε κείμενο</span></summary>
+        <ol>
+          <li><span lang="en">Run every talk from the tech desk. Free and open source, no installation, no cloud.</span><span lang="el">Κάθε ομιλία, από την κονσόλα. Δωρεάν, ανοιχτού κώδικα, χωρίς εγκατάσταση, χωρίς cloud.</span></li>
+          <li><span lang="en">Pair once: the phone scans the QR on the speaker's laptop and becomes the remote. Nothing to install, nothing leaves the room.</span><span lang="el">Ζευγάρωμα μία φορά: το κινητό σαρώνει το QR στο laptop του ομιλητή και γίνεται τηλεχειριστήριο. Τίποτα για εγκατάσταση, τίποτα δεν βγαίνει από την αίθουσα.</span></li>
+          <li><span lang="en">Run the talk: next, previous, black screen, from a phone or a second laptop, with the next slide and a talk timer in view.</span><span lang="el">Τρέξε την ομιλία: επόμενη, προηγούμενη, μαύρη οθόνη, από κινητό ή δεύτερο laptop, με την επόμενη διαφάνεια και τον χρόνο ομιλίας μπροστά σου.</span></li>
+          <li><span lang="en">Check before the talk: a missing font is found and installed for this user, a video that may not play gets a warning. Fixes go to a copy, never the original.</span><span lang="el">Έλεγχος πριν την ομιλία: μια γραμματοσειρά που λείπει βρίσκεται και εγκαθίσταται για τον χρήστη, ένα βίντεο που ίσως δεν παίζει παίρνει προειδοποίηση. Οι διορθώσεις γίνονται σε αντίγραφο, ποτέ στο πρωτότυπο.</span></li>
+          <li><span lang="en">Files: drop a file or a whole folder and it goes to the right room over the local network.</span><span lang="el">Αρχεία: ρίξε ένα αρχείο ή ολόκληρο φάκελο και πηγαίνει στη σωστή αίθουσα μέσα στο τοπικό δίκτυο.</span></li>
+        </ol>
+      </details>
+    </div>
+  </dialog>
+
+  <dialog class="sheet" id="dlg-guide" aria-labelledby="dlg-guide-t">
+    <div class="sheet-head">
+      <h2 id="dlg-guide-t"><span lang="en">Set up in 3 steps</span><span lang="el">Στήσιμο σε 3 βήματα</span></h2>
+      <form method="dialog"><button class="btn" type="submit"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg><span lang="en">Close</span><span lang="el">Κλείσιμο</span></button></form>
+    </div>
+    <div class="sheet-body">
+      <ol class="steps">
+        <li>
+          <img lang="en" src="/assets/video/step1-en.webp" width="840" height="720" loading="lazy" decoding="async" alt="The Agent window on the speaker's laptop, waiting for a connection, with a code field and a Show QR button">
+          <img lang="el" src="/assets/video/step1-el.webp" width="840" height="720" loading="lazy" decoding="async" alt="Το παράθυρο του Agent στο laptop του ομιλητή, σε αναμονή σύνδεσης, με πεδίο κωδικού και κουμπί Δείξε QR">
+          <h3><span lang="en">Start the Agent</span><span lang="el">Άνοιξε το Agent</span></h3>
+          <p><span lang="en">On the speaker's laptop, open Waymark Remote as Agent. Nothing is installed and no admin rights are needed.</span><span lang="el">Στο laptop του ομιλητή άνοιξε το Waymark Remote ως Agent. Δεν εγκαθίσταται τίποτα και δεν χρειάζονται δικαιώματα διαχειριστή.</span></p>
+        </li>
+        <li>
+          <img lang="en" src="/assets/video/step2-en.webp" width="840" height="720" loading="lazy" decoding="async" alt="The Agent shows a QR code; a phone beside it is connecting">
+          <img lang="el" src="/assets/video/step2-el.webp" width="840" height="720" loading="lazy" decoding="async" alt="Το Agent δείχνει ένα QR· ένα κινητό δίπλα του συνδέεται">
+          <h3><span lang="en">Pair</span><span lang="el">Ζευγάρωσε</span></h3>
+          <p><span lang="en">Scan the QR with the phone, or type the code that the Controller shows into the Agent. Both sides show the same check words.</span><span lang="el">Σάρωσε το QR με το κινητό ή γράψε στο Agent τον κωδικό που δείχνει ο Controller. Και οι δύο πλευρές δείχνουν τις ίδιες λέξεις ελέγχου.</span></p>
+        </li>
+        <li>
+          <img lang="en" src="/assets/video/step3-en.webp" width="840" height="720" loading="lazy" decoding="async" alt="The phone controls the talk: slide 8 of 24, large Previous and Next buttons">
+          <img lang="el" src="/assets/video/step3-el.webp" width="840" height="720" loading="lazy" decoding="async" alt="Το κινητό χειρίζεται την ομιλία: διαφάνεια 8 από 24, μεγάλα κουμπιά Προηγ. και Επόμ.">
+          <h3><span lang="en">Take control</span><span lang="el">Πάρε τον έλεγχο</span></h3>
+          <p><span lang="en">Pick the role you need (operator, secretariat or overview) and run the talk. The speaker sees who is connected and can disconnect with one click.</span><span lang="el">Διάλεξε τον ρόλο που χρειάζεσαι (χειριστής, γραμματεία ή επισκόπηση) και τρέξε την ομιλία. Ο ομιλητής βλέπει ποιος είναι συνδεδεμένος και αποσυνδέει με ένα κλικ.</span></p>
+        </li>
+      </ol>
+      <details class="first">
+        <summary><span lang="en">First time opening it?</span><span lang="el">Πρώτη φορά που το ανοίγεις;</span></summary>
+        <p class="note"><span lang="en">The beta builds are not signed with a paid certificate yet, so each system warns once.</span><span lang="el">Οι εκδόσεις beta δεν έχουν ακόμα υπογραφή με πληρωμένο πιστοποιητικό, οπότε κάθε σύστημα προειδοποιεί μία φορά.</span></p>
+        <h3>Windows 10 / 11</h3>
+        <ol>
+          <li><span lang="en">At "Windows protected your PC", click More info, then Run anyway.</span><span lang="el">Στο «Τα Windows προστάτευσαν τον υπολογιστή σας» πάτα «Περισσότερες πληροφορίες» και μετά «Εκτέλεση οπωσδήποτε».</span></li>
+          <li><span lang="en">No Run anyway button? Right-click the file, Properties, tick Unblock, OK.</span><span lang="el">Δεν υπάρχει το κουμπί; Δεξί κλικ στο αρχείο, Ιδιότητες, «Κατάργηση αποκλεισμού», OK.</span></li>
+          <li><span lang="en">If the firewall asks, allow private networks. A Standard user can't, and the Agent still works because it only dials out.</span><span lang="el">Αν ρωτήσει το τείχος προστασίας, επίτρεψε τα ιδιωτικά δίκτυα. Ένας Standard χρήστης δεν μπορεί, και το Agent δουλεύει κανονικά, γιατί μόνο καλεί προς τα έξω.</span></li>
+          <li><span lang="en">With a Microsoft account, keep it in a folder outside OneDrive, for example C:\Waymark.</span><span lang="el">Με λογαριασμό Microsoft κράτησέ το σε φάκελο έξω από το OneDrive, π.χ. C:\Waymark.</span></li>
+        </ol>
+        <h3>macOS</h3>
+        <ol>
+          <li><span lang="en">macOS 15 and newer: open it once, close the warning, then System Settings, Privacy &amp; Security, Open Anyway.</span><span lang="el">macOS 15 και νεότερα: άνοιξέ το μία φορά, κλείσε την προειδοποίηση και μετά Ρυθμίσεις συστήματος, Απόρρητο και ασφάλεια, «Άνοιγμα ούτως ή άλλως».</span></li>
+          <li><span lang="en">macOS 14 and older: right-click the app, Open, then Open again.</span><span lang="el">macOS 14 και παλαιότερα: δεξί κλικ στην εφαρμογή, Άνοιγμα, και ξανά Άνοιγμα.</span></li>
+        </ol>
+        <h3>Linux</h3>
+        <ol><li><span lang="en">Make the AppImage executable (chmod +x, or Properties, Allow executing).</span><span lang="el">Κάνε το AppImage εκτελέσιμο (chmod +x ή Ιδιότητες, «Να επιτρέπεται η εκτέλεση»).</span></li></ol>
+        <h3>Android</h3>
+        <ol><li><span lang="en">Allow "Install unknown apps" for the store app once; on Xiaomi, confirm the security scan.</span><span lang="el">Επίτρεψε μία φορά την «Εγκατάσταση άγνωστων εφαρμογών» για την εφαρμογή καταστήματος· σε Xiaomi επιβεβαίωσε τον έλεγχο ασφαλείας.</span></li></ol>
+      </details>
+    </div>
+  </dialog>
 </main>
 
 <footer>
@@ -618,6 +714,22 @@
       }, { threshold: 0.4 });
       io.observe(trail);
     } else if (trail) { trail.classList.add('seen'); }
+
+    /* Dialogs: the video gets its language's file only when opened, and stops when closed. */
+    document.querySelectorAll('[data-open]').forEach(function (b) {
+      var dlg = document.getElementById(b.dataset.open);
+      if (!dlg || typeof dlg.showModal !== 'function') { b.hidden = true; return; }
+      b.addEventListener('click', function () {
+        var v = dlg.querySelector('video');
+        if (v) {
+          var l = d.lang === 'el' ? 'el' : 'en';
+          if (v.dataset.lang !== l) { v.poster = v.dataset['poster' + (l === 'el' ? 'El' : 'En')]; v.src = v.dataset['src' + (l === 'el' ? 'El' : 'En')]; v.dataset.lang = l; }
+        }
+        dlg.showModal();
+      });
+      dlg.addEventListener('close', function () { var v = dlg.querySelector('video'); if (v) v.pause(); b.focus(); });
+      dlg.addEventListener('click', function (e) { if (e.target === dlg) dlg.close(); });
+    });
 
     document.getElementById('theme-toggle').addEventListener('click', function () {
       var current = d.dataset.theme ||

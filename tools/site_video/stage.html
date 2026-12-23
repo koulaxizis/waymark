@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<!-- Stage for the Waymark Remote presentation video. tools/site_video/render.mjs
+     opens it, calls seek(t) for every frame and pipes the frames to FFmpeg.
+     The screens are the real apps (remote/ and the Agent window), put into a
+     demo state with sample texts. Timing follows 96 BPM: one bar = 2.5 s. -->
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<link rel="stylesheet" href="/palette.css">
+<style>
+  @font-face { font-family: "WM Serif"; src: url("/assets/fonts/serif-latin.woff2") format("woff2"); font-weight: 500 620;
+    unicode-range: U+0020-007E, U+00A0-00FF, U+2010-2027, U+2030-203A, U+20AC, U+2122; }
+  @font-face { font-family: "WM Serif"; src: url("/assets/fonts/serif-greek.woff2") format("woff2"); font-weight: 500 620; unicode-range: U+0370-03FF; }
+  html { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; overflow: hidden; background: #090e0e; color: #f3f6f5;
+    font-family: Inter, system-ui, "Segoe UI", Roboto, "Noto Sans", Arial, sans-serif; }
+  #stage { position: relative; overflow: hidden; background:
+    radial-gradient(60% 70% at 78% 60%, rgb(25 131 120 / .16), transparent 70%), #090e0e; }
+  .wide #stage { width: 1280px; height: 720px; }
+  .tall #stage { width: 720px; height: 1280px; }
+  html[lang="en"] [lang="el"], html[lang="el"] [lang="en"] { display: none !important; }
+
+  .cap { position: absolute; opacity: 0; will-change: opacity, transform; }
+  .wide .cap { left: 72px; top: 0; bottom: 0; width: 430px; display: flex; flex-direction: column; justify-content: center; }
+  .tall .cap { left: 56px; right: 56px; top: 110px; }
+  .kick { font-size: 18px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #5ca89e; margin: 0 0 14px; }
+  html[lang="el"] .kick { text-transform: none; letter-spacing: .02em; }
+  .ttl { font-family: "WM Serif", Georgia, serif; font-weight: 560; font-size: 50px; line-height: 1.06; margin: 0 0 18px; letter-spacing: -.01em; }
+  .tall .ttl { font-size: 60px; }
+  .ttl em { font-style: normal; color: #5ca89e; }
+  .txt { font-size: 22px; line-height: 1.45; color: #b2b9b8; margin: 0; }
+  .tall .txt { font-size: 27px; }
+  .brandrow { display: flex; align-items: center; gap: 14px; font-weight: 700; font-size: 26px; margin-bottom: 26px; }
+  .brandrow svg { width: 46px; height: 46px; }
+
+  .dev { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform, opacity; }
+  .persp { position: absolute; inset: 0; perspective: 2000px; }
+  .laptop .lid { position: relative; width: 960px; height: 640px; box-sizing: content-box; padding: 18px; background: #0b0f0f;
+    border: 2px solid #3a4442; border-radius: 22px 22px 6px 6px; box-shadow: 0 60px 90px -30px rgb(0 0 0 / .75); }
+  .laptop .base { height: 22px; margin: 0 -60px; background: linear-gradient(#4a5452, #262d2c); border-radius: 0 0 22px 22px; }
+  .phone { width: 390px; padding: 14px; background: #0b0f0f; border: 2px solid #3a4442; border-radius: 52px;
+    box-shadow: 0 50px 80px -24px rgb(0 0 0 / .8); box-sizing: content-box; }
+  iframe { display: block; border: 0; background: #090e0e; }
+  .lid iframe { position: absolute; left: 18px; top: 18px; width: 960px; height: 640px; border-radius: 6px; transition: none; }
+  .phone iframe { width: 390px; height: 780px; border-radius: 40px; }
+
+  .tap { position: absolute; width: 54px; height: 54px; margin: -27px 0 0 -27px; border-radius: 50%; pointer-events: none;
+    border: 3px solid rgb(243 246 245 / .9); background: rgb(243 246 245 / .18); opacity: 0; }
+  .drag { position: absolute; display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-radius: 12px; opacity: 0;
+    background: #2d3533; border: 1px solid #6a7472; font-size: 17px; box-shadow: 0 20px 40px -12px rgb(0 0 0 / .7); }
+  .drag svg { width: 22px; height: 22px; color: #5ca89e; }
+
+  .endc { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; opacity: 0; }
+  .endc svg.mark { width: 96px; height: 96px; margin-bottom: 26px; }
+  .endc .ttl { font-size: 64px; }
+  .tall .endc .ttl { font-size: 70px; }
+  .endc .txt { max-width: 760px; }
+  .endc .url { margin-top: 30px; font-size: 30px; font-weight: 700; color: #f3f6f5; }
+  .endc .beta { margin-top: 18px; display: inline-flex; gap: 10px; align-items: center; font-size: 20px; color: #b2b9b8;
+    border: 1px solid #414a48; border-radius: 99px; padding: 8px 18px; }
+  .endc .beta b { color: #c68b2c; }
+  .trail { position: absolute; left: 0; right: 0; bottom: 70px; height: 60px; opacity: .55; }
+  .tall .trail { bottom: 120px; }
+  .trail path { fill: none; stroke: #5ca89e; stroke-width: 3; stroke-linecap: round; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <svg class="trail" viewBox="0 0 1000 60" preserveAspectRatio="none" aria-hidden="true"><path id="trail" pathLength="100" d="M0 40 C 140 10, 260 56, 420 34 S 720 6, 1000 26"/></svg>
+
+  <div class="cap" data-in="0.3" data-out="4.7">
+    <div class="brandrow"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="#5ca89e"/><path d="M32 14C24 14 18 20 18 28c0 10 14 24 14 24s14-14 14-24c0-8-6-14-14-14z" fill="none" stroke="#090e0e" stroke-width="3.5" stroke-linejoin="round"/><circle cx="32" cy="28" r="4.5" fill="#090e0e"/></svg>Waymark Remote</div>
+    <p class="ttl"><span lang="en">Run every talk from the <em>tech desk</em>.</span><span lang="el">Κάθε ομιλία, από την <em>κονσόλα</em>.</span></p>
+    <p class="txt"><span lang="en">Free and open source. No installation, no cloud.</span><span lang="el">Δωρεάν, ανοιχτού κώδικα. Χωρίς εγκατάσταση, χωρίς cloud.</span></p>
+  </div>
+  <div class="cap" data-in="5.2" data-out="12.2">
+    <p class="kick"><span lang="en">1 · Pair once</span><span lang="el">1 · Ζευγάρωμα μία φορά</span></p>
+    <p class="ttl"><span lang="en">Scan the QR on the speaker's laptop.</span><span lang="el">Σάρωσε το QR στο laptop του ομιλητή.</span></p>
+    <p class="txt"><span lang="en">The phone becomes the remote. Nothing to install, nothing leaves the room.</span><span lang="el">Το κινητό γίνεται τηλεχειριστήριο. Τίποτα για εγκατάσταση, τίποτα δεν βγαίνει από την αίθουσα.</span></p>
+  </div>
+  <div class="cap" data-in="12.7" data-out="19.7">
+    <p class="kick"><span lang="en">2 · Run the talk</span><span lang="el">2 · Τρέξε την ομιλία</span></p>
+    <p class="ttl"><span lang="en">Next, previous, black screen.</span><span lang="el">Επόμενη, προηγούμενη, μαύρη οθόνη.</span></p>
+    <p class="txt"><span lang="en">From a phone or a second laptop, with the next slide and a talk timer in view.</span><span lang="el">Από κινητό ή δεύτερο laptop, με την επόμενη διαφάνεια και τον χρόνο ομιλίας μπροστά σου.</span></p>
+  </div>
+  <div class="cap" data-in="20.2" data-out="27.2">
+    <p class="kick"><span lang="en">3 · Check before the talk</span><span lang="el">3 · Έλεγχος πριν την ομιλία</span></p>
+    <p class="ttl"><span lang="en">Missing fonts, videos, screen ratio.</span><span lang="el">Γραμματοσειρές, βίντεο, λόγος οθόνης.</span></p>
+    <p class="txt"><span lang="en">Checked on the laptop that will play it. Fixes go to a copy, never the original.</span><span lang="el">Ελέγχεται στο laptop που θα το παίξει. Οι διορθώσεις γίνονται σε αντίγραφο, ποτέ στο πρωτότυπο.</span></p>
+  </div>
+  <div class="cap" data-in="27.7" data-out="32.3">
+    <p class="kick"><span lang="en">4 · Files</span><span lang="el">4 · Αρχεία</span></p>
+    <p class="ttl"><span lang="en">Drop files into the right room.</span><span lang="el">Ρίξε τα αρχεία στη σωστή αίθουσα.</span></p>
+    <p class="txt"><span lang="en">Whole folders too, over the local network.</span><span lang="el">Και ολόκληρους φακέλους, μέσα στο τοπικό δίκτυο.</span></p>
+  </div>
+
+  <div class="persp">
+    <div class="dev laptop" id="laptop"><div class="lid">
+      <iframe id="fAgent" src="/app/cmd/waymark-remote/frontend/index.html" scrolling="no" tabindex="-1"></iframe>
+      <iframe id="fCtl" src="/remote/" scrolling="no" tabindex="-1" style="opacity:0"></iframe>
+    </div><div class="base"></div></div>
+    <div class="dev phone" id="phone"><iframe id="fPhone" src="/remote/" scrolling="no" tabindex="-1"></iframe></div>
+  </div>
+  <div class="tap" id="tap"></div>
+  <div class="drag" id="drag"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/></svg>Session-2-Keynote.pptx</div>
+
+  <div class="endc" id="endc">
+    <svg class="mark" viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="#5ca89e"/><path d="M32 14C24 14 18 20 18 28c0 10 14 24 14 24s14-14 14-24c0-8-6-14-14-14z" fill="none" stroke="#090e0e" stroke-width="3.5" stroke-linejoin="round"/><circle cx="32" cy="28" r="4.5" fill="#090e0e"/></svg>
+    <p class="ttl"><span lang="en">Keep the show <em>on track</em>.</span><span lang="el">Η εκδήλωση <em>στην ώρα της</em>.</span></p>
+    <p class="txt"><span lang="en">Free · open source · no installation · no cloud</span><span lang="el">Δωρεάν · ανοιχτού κώδικα · χωρίς εγκατάσταση · χωρίς cloud</span></p>
+    <p class="url">waymarked.site</p>
+    <p class="beta"><b>◆ Beta</b><span lang="en">Public beta: try it and tell us how it went.</span><span lang="el">Δημόσια beta: δοκίμασέ το και πες μας πώς πήγε.</span></p>
+  </div>
+</div>
+<script src="stage.js"></script>
+</body>
+</html>
