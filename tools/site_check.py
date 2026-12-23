@@ -5,7 +5,9 @@ Checks, using the Python standard library only:
 - every page in sitemap.xml answers 200 over HTTPS;
 - http:// redirects to https://;
 - the TLS certificate is valid for at least MIN_DAYS more days;
-- every local link and asset (href/src on the same host) on those pages answers 200.
+- every local link and asset (href/src on the same host) on those pages answers 200;
+- every sitemap page has a canonical link and the share tags (og:title, og:description,
+  og:image with its 1200x630 size, twitter:card), and its og:image answers 200.
 External links are not checked here (their status is often uncertain).
 Writes a Markdown report to the path in argv[1] and exits 1 if anything failed.
 """
@@ -40,12 +42,22 @@ def fetch(url, follow=True):
         return e.code, e.headers, b""
 
 
+SHARE_TAGS = ("og:title", "og:description", "og:image", "og:image:width", "og:image:height", "twitter:card")
+
+
 class Links(html.parser.HTMLParser):
     def __init__(self):
         super().__init__()
         self.found = set()
+        self.meta = {}
+        self.canonical = None
 
     def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if tag == "meta" and (a.get("property") or a.get("name")):
+            self.meta.setdefault(a.get("property") or a.get("name"), a.get("content") or "")
+        if tag == "link" and a.get("rel") == "canonical":
+            self.canonical = a.get("href")
         for name, value in attrs:
             if name in ("href", "src") and value:
                 self.found.add(value)
@@ -96,6 +108,13 @@ def main():
             continue
         parser = Links()
         parser.feed(body.decode("utf-8", "replace"))
+        missing = [t for t in SHARE_TAGS if not parser.meta.get(t)] + ([] if parser.canonical else ["canonical"])
+        if missing:
+            failures.append(f"{page}: missing share tags {', '.join(missing)}")
+        elif (parser.meta["og:image:width"], parser.meta["og:image:height"]) != ("1200", "630"):
+            failures.append(f"{page}: og:image is not declared 1200x630")
+        if parser.meta.get("og:image"):
+            parser.found.add(parser.meta["og:image"])
         for link in parser.found:
             url = urllib.parse.urljoin(page, link)
             parts = urllib.parse.urlsplit(url)

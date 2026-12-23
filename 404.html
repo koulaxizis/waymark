@@ -1,4 +1,60 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="UTF-8"><meta name="robots" content="noindex"><title>Waymark</title>
-<meta http-equiv="refresh" content="0; url=/"><link rel="canonical" href="https://waymarked.site/"></head>
-<body><p>Waymark: this page does not exist. Redirecting to the home page.</p></body></html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>Page not found · Waymark</title>
+<meta name="color-scheme" content="dark light">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="stylesheet" href="/palette.css">
+<script>
+  /* Same theme choice as the home page, set before first paint. */
+  try { var t = localStorage.getItem('waymark-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
+</script>
+<style>
+  @font-face { font-family: "WM Serif"; src: url("/assets/fonts/serif-latin.woff2") format("woff2"); font-weight: 500 620; font-display: swap;
+    unicode-range: U+0020-007E, U+00A0-00FF, U+2010-2027, U+2030-203A, U+20AC, U+2122; }
+  @font-face { font-family: "WM Serif"; src: url("/assets/fonts/serif-greek.woff2") format("woff2"); font-weight: 500 620; font-display: swap;
+    unicode-range: U+0370-03FF; }
+  *, *::before, *::after { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 2rem 1rem;
+    background: var(--bg); color: var(--text); font: 1.0625rem/1.6 system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", Arial, sans-serif; }
+  main { max-width: 34rem; }
+  svg.mark { width: 3rem; height: 3rem; }
+  .trail { display: block; width: 100%; height: 2.5rem; margin: 1.5rem 0; }
+  .trail path { fill: none; stroke: var(--primary); stroke-width: 2.5; stroke-linecap: round; }
+  .trail .lost { stroke-dasharray: 1 9; opacity: .8; }
+  h1 { margin: 0 0 .5rem; font: 560 clamp(2rem, 5vw + 1rem, 2.75rem)/1.1 "WM Serif", Georgia, serif; }
+  p { margin: 0 0 1rem; color: var(--text-secondary); }
+  .el { margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid var(--border); }
+  a.btn { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 1rem; border-radius: .625rem;
+    background: var(--primary); color: var(--on-primary); font-weight: 600; text-decoration: none; }
+  a.btn:hover { background: var(--primary-hover); }
+  a.btn:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+</style>
+</head>
+<body>
+<main>
+  <svg class="mark" viewBox="0 0 64 64" aria-hidden="true">
+    <circle cx="32" cy="32" r="30" fill="var(--primary)"/>
+    <path d="M32 14C24 14 18 20 18 28c0 10 14 24 14 24s14-14 14-24c0-8-6-14-14-14z" fill="none" stroke="var(--on-primary)" stroke-width="3.5" stroke-linejoin="round"/>
+    <circle cx="32" cy="28" r="4.5" fill="var(--on-primary)"/>
+  </svg>
+  <svg class="trail" viewBox="0 0 400 40" preserveAspectRatio="none" aria-hidden="true">
+    <path d="M0 24 C 60 10, 110 34, 170 20"/><path class="lost" d="M170 20 C 230 6, 260 36, 320 26 S 380 8, 400 14"/>
+  </svg>
+  <section lang="en">
+    <h1>Off the trail</h1>
+    <p>This page does not exist, or it has moved.</p>
+    <a class="btn" href="/">Back to the Waymark home page</a>
+  </section>
+  <section lang="el" class="el">
+    <h1>Εκτός διαδρομής</h1>
+    <p>Αυτή η σελίδα δεν υπάρχει ή έχει μετακινηθεί.</p>
+    <a class="btn" href="/?lang=el">Πίσω στην αρχική του Waymark</a>
+  </section>
+</main>
+</body>
+</html>
