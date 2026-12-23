@@ -6,7 +6,7 @@
 // Writes assets/video/remote-{en,el}.mp4 + .webp posters (16:9, 1280x720, for the
 // site) and out/remote-{en,el}-9x16.mp4 (720x1280, for social posts; not committed).
 // --guide writes only the three pictures of the "Set up in 3 steps" dialog (assets/video/step1-3-{en,el}.webp).
-// No sound yet: a music bed can be muxed in later with -i bed.wav -c:a aac.
+// The frames have no sound: the music bed is muxed in afterwards (see README.md).
 import { createRequire } from "node:module";
 import { spawn, execFileSync } from "node:child_process";
 import { mkdirSync } from "node:fs";

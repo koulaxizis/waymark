@@ -1,6 +1,6 @@
 # Presentation video
 
-A 36-second, silent video of Waymark Remote made from the real app screens, rendered locally.
+A 36-second video of Waymark Remote made from the real app screens, rendered locally.
 
 - `stage.html` + `stage.js`: one frame of the video for any time t (`seek(t)`), in English or Greek (`?lang=el`) and 16:9 or 9:16 (`?fmt=tall`). The screens are the real `remote/` Controller and the Agent window (`app/cmd/waymark-remote/frontend/`) with sample texts.
 - `render.mjs`: draws 30 frames a second with Playwright and encodes them with FFmpeg (H.264, about 1–1.5 MB).
@@ -13,6 +13,8 @@ node tools/site_video/render.mjs --guide   # the three pictures of the "Set up i
 node tools/site_video/render.mjs --stills  # a few PNG frames in out/ to review
 ```
 
-Timing follows a 96 BPM grid (one bar = 2.5 s) so a music bed can be added later:
-`ffmpeg -i assets/video/remote-en.mp4 -i bed.wav -c:v copy -c:a aac -b:a 128k -shortest remote-en-music.mp4`.
+Timing follows a 96 BPM grid (one bar = 2.5 s). The music bed comes from Audio Works (36 s, 96 BPM, -16 LUFS) and is not kept in the repo. After a render, mux it in:
+`ffmpeg -i assets/video/remote-en.mp4 -i bed.wav -map 0:v -map 1:a -c:v copy -c:a aac -b:a 128k -shortest -movflags +faststart remote-en-music.mp4`.
 The 9:16 versions are for social posts and are not committed.
+
+The music is **not** under the repository's MIT licence: it may be used free for the Waymark site and videos only, with the credit "Music made in orOS Studio with NULL JSFX". See `assets/video/README.md`.
