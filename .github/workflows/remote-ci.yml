@@ -146,6 +146,8 @@ jobs:
           TAGS=desktop,production
           [ "$RUNNER_OS" = Linux ] && TAGS=$TAGS,webkit2_41
           go vet -tags $TAGS ./cmd/waymark-remote
+          # Wails 2.10 uses UTType on macOS but does not link its framework.
+          [ "$RUNNER_OS" = macOS ] && export CGO_LDFLAGS="-framework UniformTypeIdentifiers"
           go test -tags $TAGS -count=1 ./cmd/waymark-remote
           scripts/package.sh $([ "$RUNNER_OS" = Linux ] && echo linux || echo macos) 0.0.0-ci
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
