@@ -314,6 +314,11 @@
   .dls li.mine .btn.dl small { color: inherit; opacity: .85; }
   .dl-more { margin-top: 1.25rem; }
   #download a:not(.btn) { color: var(--primary); text-underline-offset: .2em; }
+  .feedback { margin-top: 2rem; padding: 1.25rem 1.5rem; border-radius: .875rem; background: var(--surface); border: 1px solid var(--border); }
+  .feedback h3 { margin: 0 0 .5rem; }
+  .feedback p { margin: 0; color: var(--text-secondary); }
+  .feedback .hero-cta { margin-top: 1rem; }
+  .feedback .btn { text-decoration: none; }
   .dl-help { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.25rem; margin: 1.25rem 0 0; }
   /* Dialogs: native <dialog>, opened by buttons with data-open. Esc and the close button close them. */
   dialog.sheet { width: min(60rem, calc(100% - 1.5rem)); max-height: calc(100% - 1.5rem); padding: 0; color: var(--text);
@@ -521,8 +526,8 @@
       <p class="eyebrow"><span lang="en">Public beta</span><span lang="el">Δημόσια beta</span></p>
       <h2 id="h-download"><span lang="en">Download Waymark Remote</span><span lang="el">Κατέβασε το Waymark Remote</span></h2>
       <p class="intro">
-        <span lang="en">Version 0.2.3-beta.1. One file per system: nothing to install and no admin rights. It is a beta: not yet tried on every kind of hardware, and PowerPoint is untested. Tell us how it went.</span>
-        <span lang="el">Έκδοση 0.2.3-beta.1. Ένα αρχείο για κάθε σύστημα: τίποτα για εγκατάσταση και χωρίς δικαιώματα διαχειριστή. Είναι beta: δεν έχει δοκιμαστεί ακόμα σε κάθε είδος υλικού, και το PowerPoint δεν έχει ελεγχθεί. Πες μας πώς σου πήγε.</span>
+        <span lang="en">Version 0.2.3-beta.1. One file per system: nothing to install and no admin rights. It is a beta: not yet tried on every kind of hardware, and PowerPoint is untested. Tell us how it went, below.</span>
+        <span lang="el">Έκδοση 0.2.3-beta.1. Ένα αρχείο για κάθε σύστημα: τίποτα για εγκατάσταση και χωρίς δικαιώματα διαχειριστή. Είναι beta: δεν έχει δοκιμαστεί ακόμα σε κάθε είδος υλικού, και το PowerPoint δεν έχει ελεγχθεί. Πες μας πώς σου πήγε, εδώ από κάτω.</span>
       </p>
       <ul class="dls">
         <li data-os="win"><a class="btn dl" href="https://github.com/koulaxizis/waymark/releases/download/v0.2.3-beta.1/WaymarkRemote-0.2.3-beta.1-windows-x64.exe"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span><b>Windows 10 / 11</b><small>.exe · 21 MB</small></span></a></li>
@@ -532,7 +537,7 @@
       <div class="grid two dl-more">
         <div class="card">
           <h3><span lang="en">Android</span><span lang="el">Android</span></h3>
-          <p><span lang="en">Install Koulaxizis Apps and add Waymark from it. F-Droid, Droid-ify and Obtainium work with the same repository.</span><span lang="el">Εγκατάστησε το Koulaxizis Apps και πρόσθεσε από εκεί το Waymark. Τα F-Droid, Droid-ify και Obtainium δουλεύουν με το ίδιο αποθετήριο.</span></p>
+          <p><span lang="en">Install <a href="https://koulaxizis.gr/#koulaxizis-apps" rel="noopener">Koulaxizis Apps</a> and add Waymark from it. F-Droid, Droid-ify and Obtainium work with the same repository.</span><span lang="el">Εγκατάστησε το <a href="https://koulaxizis.gr/#koulaxizis-apps" rel="noopener">Koulaxizis Apps</a> και πρόσθεσε από εκεί το Waymark. Τα F-Droid, Droid-ify και Obtainium δουλεύουν με το ίδιο αποθετήριο.</span></p>
         </div>
         <div class="card">
           <h3><span lang="en">iPhone, iPad or any browser</span><span lang="el">iPhone, iPad ή οποιοσδήποτε browser</span></h3>
@@ -544,6 +549,12 @@
         <a href="https://github.com/koulaxizis/waymark/releases/download/v0.2.3-beta.1/SHA256SUMS.txt">SHA256SUMS.txt</a>
         <a href="https://github.com/koulaxizis/waymark/releases/tag/v0.2.3-beta.1"><span lang="en">Release notes and the relay</span><span lang="el">Σημειώσεις έκδοσης και το relay</span></a>
       </p>
+      <div class="feedback">
+        <h3><span lang="en">Tried it? Tell us how it went</span><span lang="el">Το δοκίμασες; Πες μας πώς πήγε</span></h3>
+        <p><span lang="en">Every report from a real room helps: what worked, what failed, on which computer and network. Two short forms on GitHub (a free account is needed). Please leave out file names, addresses, pairing codes and keys.</span><span lang="el">Κάθε αναφορά από πραγματική αίθουσα βοηθά: τι δούλεψε, τι απέτυχε, σε ποιον υπολογιστή και ποιο δίκτυο. Δύο σύντομες φόρμες στο GitHub (χρειάζεται δωρεάν λογαριασμός). Μη γράφεις ονόματα αρχείων, διευθύνσεις, κωδικούς ζεύξης ή κλειδιά.</span></p>
+        <p class="hero-cta"><a class="btn primary" href="https://github.com/koulaxizis/waymark/issues/new?template=bug.yml"><span lang="en">Something did not work</span><span lang="el">Κάτι δεν δούλεψε</span></a>
+          <a class="btn" href="https://github.com/koulaxizis/waymark/issues/new?template=idea.yml"><span lang="en">An idea</span><span lang="el">Μια ιδέα</span></a></p>
+      </div>
     </div>
   </section>
 
