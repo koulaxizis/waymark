@@ -69,16 +69,23 @@ await browser.close();
 // Share image and touch icon, from the page itself so they always match it.
 {
   const b2 = await chromium.launch();
+  // The share image: the 3D desk still (tools/site_3d/desk.py --shot og) with the page's own heading and fonts.
   const og = await b2.newPage({ viewport: { width: 1200, height: 630 }, deviceScaleFactor: 1, colorScheme: "dark", locale: "en-US" });
   await og.goto(BASE + "/?lang=en");
-  await og.addStyleTag({ content: `header.bar, main > section, footer, .hero .status, .hero-cta, .devices figcaption { display: none !important; }
-    .wrap.hero { padding: 3.25rem 3rem 0 !important; max-width: none; grid-template-columns: 1fr 1.05fr !important; gap: 2.5rem !important; }
-    h1 { font-size: 4rem !important; margin-top: 0 !important; } .lede { font-size: 1.25rem !important; }` });
   await og.evaluate(() => {
-    document.querySelectorAll("img[loading=lazy]").forEach((i) => (i.loading = "eager"));
     const brand = document.querySelector(".brand").cloneNode(true);
-    brand.style.cssText = "position:absolute;left:3rem;bottom:2.5rem;font-size:1.375rem";
-    document.body.appendChild(brand);
+    const h1 = document.querySelector("h1").cloneNode(true);
+    document.body.innerHTML = "";
+    document.body.style.cssText = "margin:0;width:1200px;height:630px;overflow:hidden;background:#090e0e url(/assets/3d/desk-og.webp) center/cover no-repeat";
+    const box = document.createElement("div");
+    box.style.cssText = "position:absolute;left:3.25rem;top:3.25rem;width:30rem";
+    h1.style.cssText = "font-size:3.75rem;line-height:1.05;margin:0 0 1.25rem";
+    const p = document.createElement("p");
+    p.textContent = "Free and open-source tools for sound, AV and conferences. Local and offline.";
+    p.style.cssText = "font-size:1.25rem;line-height:1.45;margin:0;color:var(--text-secondary);max-width:24rem";
+    brand.style.cssText = "position:absolute;left:3.25rem;bottom:2.75rem;font-size:1.375rem";
+    box.append(h1, p);
+    document.body.append(box, brand);
   });
   await og.waitForTimeout(800);
   await og.screenshot({ path: "og-image.png" });
