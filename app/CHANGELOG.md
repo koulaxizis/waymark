@@ -2,6 +2,20 @@
 
 All notable changes to Waymark Remote. Versions follow `MAJOR.MINOR.PATCH`.
 
+## 0.3.0 (unreleased): full control, Agent side
+
+Full control of the presenter's computer from the Controller: live screen, mouse and keyboard (Proposal 19, wave 0.3a, approved by Chris on 2026-12-23). This part is the Agent; the Controller's live view follows in the next change.
+
+- Off by default. The presenter turns on "Allow requests for full control" in the Agent; only an operator or supervisor who holds the control key can ask, and the presenter is asked every time: Allow, View only or No (no answer in 30 seconds is No).
+- While someone has control, a small window stays on top of everything, the slide show included, with who it is and a Stop button; Ctrl+Alt+Q (Ctrl+Option+Q on a Mac) stops it from the keyboard. If the presenter moves the mouse or types, remote input pauses for a second.
+- Control ends when the presenter stops it, the Controller lets go, someone else takes the key, the presenter turns the option off, or the link stays down for 10 seconds. Every held key and button is released at once, and the log says who had control and for how long.
+- Live picture: only the parts of the screen that changed are sent, as JPEG, at up to 25 pictures a second, smaller on a relay, a phone network or Bluetooth. No video codec, so the builds stay portable.
+- Input: Windows through SendInput (Greek and any other text typed as characters, so the keyboard layout does not matter; an administrator window or UAC is reported, not worked around), Linux on X11 through XTest (characters the layout lacks are mapped for a moment; Wayland is not supported and says so), macOS through Quartz events after the presenter allows Accessibility.
+- Everything a Controller sends is checked: closed list of commands, role table, sequence numbers, at most 64 events and 120 a second, screen coordinates as fractions, known key names only, text of at most 256 characters without control characters.
+- Diagnostics has a "Full control self-test": it opens the input API, moves the pointer for a moment and puts it back, sends a key no keyboard has (F24) and measures the live picture.
+
+Tested here: unit and fuzz tests of the protocol, picture encoder and input checks, the whole Agent against fake input, and real injection into an X server (Xvfb) with Greek text. Not tested on real hardware yet: Windows desktop (CI only), macOS (the code is compiled by CI but never run), two physical computers, the Xiaomi phone.
+
 ## 0.2.3-beta.1
 
 First public beta of Waymark Remote. It lets a speaker's computer (the Agent) be run from another computer, a phone or a browser (the Controller) on the same network: open the presentation, move the slides, black the screen, keep time, send and receive files, see the screen and check a presentation before the talk. It runs without installation, has no accounts or tracking, and keeps presentations inside the local network. The only requests outside it are the update check on GitHub (it asks first) and a relay, if you set up your own.

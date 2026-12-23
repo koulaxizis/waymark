@@ -34,6 +34,10 @@ jobs:
           go vet ./internal/...
           GOOS=windows go vet ./...
           go test -race ./internal/...
+      - name: Full control on a real X server (Xvfb), Greek text included
+        run: |
+          sudo apt-get update && sudo apt-get install -y xvfb
+          xvfb-run -a -s "-screen 0 1280x800x24" go test -race -count=1 -run X11 -v ./internal/remote
       - name: Build the Windows exe
         run: |
           GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -tags desktop,production \
@@ -67,6 +71,10 @@ jobs:
             go test -c -o "C:\wmt\bin\$p.test.exe" "./internal/$p"
             if ($LASTEXITCODE) { throw "build $p" }
           }
+      - name: Full control on the Windows desktop (SendInput into a test window)
+        # Skips by itself when the runner has no interactive desktop.
+        shell: pwsh
+        run: '& C:\wmt\bin\remote.test.exe -test.run WindowsInput -test.v -test.count=1; if ($LASTEXITCODE) { exit 1 }'
       - name: Run them as a Standard user
         shell: pwsh
         run: |

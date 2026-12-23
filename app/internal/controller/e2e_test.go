@@ -79,6 +79,25 @@ type agentUI struct {
 	mu    sync.Mutex
 	sas   string
 	evs   []proto.Event
+	// Full control (0.3): the presenter's answer and the notice shown.
+	answer string
+	asked  int
+	remote *proto.Remote
+	shown  int
+}
+
+func (u *agentUI) AskRemote(name string, role proto.Role) string {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	u.asked++
+	return u.answer
+}
+
+func (u *agentUI) RemoteChanged(r *proto.Remote) {
+	u.mu.Lock()
+	u.remote = r
+	u.shown++
+	u.mu.Unlock()
 }
 
 func (u *agentUI) Prompt(sas, name string, role proto.Role) (proto.Role, bool) {

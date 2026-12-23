@@ -34,6 +34,23 @@ func Capture(n, width int) (proto.Screen, error) {
 	return Encode(img, width, n, count)
 }
 
+// Grab takes display n (from 0) at full size for the live picture of full
+// control (0.3), and says how many displays there are.
+func Grab(n int) (image.Image, int, error) {
+	count := screenshot.NumActiveDisplays()
+	if count == 0 {
+		return nil, 0, errors.New("no display to show")
+	}
+	if n < 0 || n >= count {
+		return nil, count, errors.New("no such display")
+	}
+	img, err := screenshot.CaptureDisplay(n)
+	if err != nil {
+		return nil, count, err
+	}
+	return img, count, nil
+}
+
 // Displays gives the size of each display, the main one first, for the
 // presentation check: slides of another shape show with black bars.
 func Displays() [][2]int {

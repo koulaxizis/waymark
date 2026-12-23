@@ -42,6 +42,9 @@ type Config struct {
 	RelayKey string `json:"relayKey"`
 	// ScreenOff: the presenter does not let Controllers see this screen (0.2).
 	ScreenOff bool `json:"screenOff"`
+	// RemoteOn: Controllers may ask for full control (0.3). Off until the
+	// presenter turns it on; each request is still answered on the notice.
+	RemoteOn bool `json:"remoteOn"`
 }
 
 // App is bound to the frontend: every exported method is callable from JS.
@@ -58,6 +61,12 @@ type App struct {
 	ctrl   *controller.Controller
 
 	prompt chan promptAnswer
+
+	// Full control (0.3): the answer of a question asked in the window,
+	// the session shown on the notice, and whether a slide show is on.
+	remoteAns func(int)
+	remote    *proto.Remote
+	showing   bool
 }
 
 type promptAnswer struct {

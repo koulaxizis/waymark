@@ -54,6 +54,12 @@
 <main id="agentView" hidden>
   <div class="grid">
     <div class="stack">
+      <div class="card watch" id="remoteBanner" role="status" hidden>
+        <div class="row" style="justify-content:space-between">
+          <span><b id="remoteTitle"></b> <span id="remoteWho"></span> <span class="small muted" data-i18n="remoteKeyHint"></span></span>
+          <button id="btnRemoteStop" class="btn small danger" data-i18n="remoteStop"></button>
+        </div>
+      </div>
       <div class="card watch" id="watchBanner" role="status" hidden>
         <div class="row" style="justify-content:space-between">
           <span><b data-i18n="watchTitle"></b> <span id="watchWho"></span></span>
@@ -96,6 +102,7 @@
         <h2 data-i18n="connected"></h2>
         <div id="peerList" class="stack small"></div>
         <label class="small" style="margin-top:12px;display:flex;gap:8px;align-items:flex-start"><input type="checkbox" id="allowScreen" style="margin-top:2px"><span data-i18n="allowScreen"></span></label>
+        <label class="small" style="margin-top:8px;display:flex;gap:8px;align-items:flex-start"><input type="checkbox" id="allowRemote" style="margin-top:2px"><span data-i18n="allowRemote"></span></label>
       </div>
       <div class="card">
         <h2 data-i18n="folder"></h2>
@@ -283,6 +290,18 @@
   </div>
 </dialog>
 
+<!-- Agent: request for full control, when the notice window cannot show -->
+<dialog id="remoteDlg">
+  <h3 data-i18n="remoteAskTitle"></h3>
+  <p id="remoteAskWho"></p>
+  <p class="small muted" id="remoteAskHint"></p>
+  <div class="row end">
+    <button id="btnRemoteNo" class="btn danger" data-i18n="remoteNo"></button>
+    <button id="btnRemoteView" class="btn" data-i18n="remoteViewOnly"></button>
+    <button id="btnRemoteAllow" class="btn primary" data-i18n="remoteAllow"></button>
+  </div>
+</dialog>
+
 <!-- Question with optional text field (instead of window.prompt/confirm) -->
 <dialog id="askDlg">
   <p id="askText"></p>
@@ -326,6 +345,7 @@
   <ul id="diagList" class="checks"></ul>
   <div class="row end">
     <span id="diagMsg" class="small muted" aria-live="polite"></span>
+    <button id="btnDiagRemote" class="btn ghost" data-i18n="diagRemote" data-i18n-title="diagRemoteNote"></button>
     <button id="btnDiagAgain" class="btn ghost" data-i18n="diagAgain"></button>
     <button id="btnDiagCopy" class="btn" data-i18n="diagCopy"></button>
     <button id="btnDiagClose" class="btn primary" data-i18n="close"></button>

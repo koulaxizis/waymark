@@ -135,20 +135,21 @@ function drawDiag() {
       <span class="what"><strong>${escD(T("diag_" + l.id))}</strong> · ${escD(l.detail)}</span></li>`;
   }).join("");
 }
-async function runDiag() {
-  $("diagMsg").textContent = "";
+async function runDiag(selfTest) {
+  $("diagMsg").textContent = selfTest === true ? T("diagRemoteNote") : "";
   $("diagSum").textContent = T("diagRunning");
   $("diagList").innerHTML = "";
   $("btnDiagCopy").disabled = true;
   try {
-    const r = await go().RunDiagnostics();
+    const r = selfTest === true ? await go().RunRemoteSelfTest() : await go().RunDiagnostics();
     diagLast = r.report; diagText = r.text;
     drawDiag();
     $("btnDiagCopy").disabled = false;
   } catch (e) { $("diagSum").textContent = String(e?.message || e); }
 }
-$("btnDiag").onclick = () => { $("diagDlg").showModal(); runDiag(); };
-$("btnDiagAgain").onclick = runDiag;
+$("btnDiag").onclick = () => { $("diagDlg").showModal(); runDiag(false); };
+$("btnDiagAgain").onclick = () => runDiag(false);
+$("btnDiagRemote").onclick = () => runDiag(true);
 $("btnDiagClose").onclick = () => $("diagDlg").close();
 $("btnDiagCopy").onclick = async () => {
   if (diagText && (await window.runtime.ClipboardSetText(diagText))) $("diagMsg").textContent = T("diagCopied");
@@ -216,6 +217,21 @@ function initAgent() {
   go().AgentScreenAllowed().then((on) => ($("allowScreen").checked = on));
   $("allowScreen").onchange = () => go().AgentAllowScreen($("allowScreen").checked);
   $("btnWatchStop").onclick = () => { $("allowScreen").checked = false; go().AgentAllowScreen(false); };
+  // Full control (0.3): off until the presenter turns it on.
+  go().AgentRemoteAllowed().then((on) => ($("allowRemote").checked = on));
+  $("allowRemote").onchange = () => go().AgentAllowRemote($("allowRemote").checked);
+  $("btnRemoteStop").onclick = () => go().AgentEndRemote();
+  on("agent:remote-ask", (p) => {
+    $("remoteAskWho").textContent = T("remoteAskWho", p.name, T("role_" + p.role));
+    $("remoteAskHint").textContent = T("remoteAskHint", p.secs);
+    if (!$("remoteDlg").open) $("remoteDlg").showModal();
+  });
+  on("agent:remote-ask-done", () => $("remoteDlg").open && $("remoteDlg").close());
+  const remoteAnswer = (m) => { $("remoteDlg").close(); go().AgentRemoteAnswer(m); };
+  $("btnRemoteAllow").onclick = () => remoteAnswer("full");
+  $("btnRemoteView").onclick = () => remoteAnswer("view");
+  $("btnRemoteNo").onclick = () => remoteAnswer("");
+  $("remoteDlg").addEventListener("cancel", () => go().AgentRemoteAnswer(""));
   on("agent:event", (e) => { if (e.kind === "file.new") loadAgentFiles(); });
   $("btnAccept").onclick = () => { go().AgentAnswer(true, $("promptRole").value); $("promptDlg").close(); };
   $("btnReject").onclick = () => { go().AgentAnswer(false, ""); $("promptDlg").close(); };
@@ -402,6 +418,12 @@ function renderAgentState() {
     : slideText(s);
   $("aStatus").innerHTML = statusBadge(s.status);
   // Whoever looks at this screen is named here, with a way to stop it (0.2).
+  const rm = s.remote;
+  $("remoteBanner").hidden = !rm;
+  if (rm) {
+    $("remoteTitle").textContent = T(rm.mode === "view" ? "remoteViewTitle" : "remoteTitle");
+    $("remoteWho").textContent = rm.by.name;
+  }
   const watching = s.watching || [];
   $("watchBanner").hidden = !watching.length;
   $("watchWho").textContent = watching.map((p) => p.name).join(", ");
