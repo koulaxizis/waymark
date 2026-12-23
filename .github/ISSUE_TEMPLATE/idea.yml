@@ -1,0 +1,15 @@
+name: Ιδέα / Idea
+description: Τι θα σας βοηθούσε σε μια εκδήλωση; / What would help you at an event?
+labels: ["idea"]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: Τι χρειάζεστε / What you need
+      placeholder: "Σε ένα συνέδριο θέλω να… / At a conference I want to…"
+    validations:
+      required: true
+  - type: textarea
+    id: now
+    attributes:
+      label: Πώς το κάνετε σήμερα (προαιρετικό) / How you do it today (optional)

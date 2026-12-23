@@ -47,6 +47,16 @@ func (m *mediaServer) serve(file string) (string, error) {
 	return "http://" + m.ln.Addr().String() + m.path, nil
 }
 
+// host is the address the player uses ("127.0.0.1:port").
+func (m *mediaServer) host() string {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.ln == nil {
+		return ""
+	}
+	return m.ln.Addr().String()
+}
+
 // stop stops serving the video (the listener stays for the next one).
 func (m *mediaServer) stop() {
 	m.mu.Lock()
@@ -58,12 +68,14 @@ func (m *mediaServer) handle(w http.ResponseWriter, r *http.Request) {
 	m.mu.Lock()
 	path, file := m.path, m.file
 	m.mu.Unlock()
-	if path == "" || r.URL.Path != path || (r.Method != http.MethodGet && r.Method != http.MethodHead) {
+	// Only this window's player asks, by the loopback address itself: a
+	// page that reached this port through another host name (DNS
+	// rebinding) is turned away.
+	if path == "" || r.URL.Path != path || (r.Method != http.MethodGet && r.Method != http.MethodHead) || r.Host != m.host() {
 		http.NotFound(w, r)
 		return
 	}
 	w.Header().Set("Content-Type", viewerMime(file))
 	w.Header().Set("Cache-Control", "no-store")
-	w.Header().Set("Access-Control-Allow-Origin", "*")
 	http.ServeFile(w, r, file) // answers Range requests: the video can seek
 }

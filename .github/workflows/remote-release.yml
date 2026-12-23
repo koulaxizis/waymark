@@ -74,8 +74,13 @@ jobs:
         with: { name: linux, path: app/dist/* }
 
   macos:
-    runs-on: macos-latest
+    # GitHub's macOS runners are often short (jobs cancelled with "not
+    # acquired by Runner"), so the release does not wait for this one: the
+    # .app is added to the release when it builds. The Intel image has its
+    # own pool; the .app is universal either way.
+    runs-on: macos-15-intel
     timeout-minutes: 20
+    continue-on-error: true
     defaults:
       run:
         working-directory: app
@@ -118,6 +123,8 @@ jobs:
 
   publish:
     needs: [windows, linux, macos, android]
+    # Windows, Linux and Android must build; macOS may be missing.
+    if: ${{ !cancelled() && needs.windows.result == 'success' && needs.linux.result == 'success' && needs.android.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -134,4 +141,5 @@ jobs:
           case "$GITHUB_REF_NAME" in *-*) PRE="--prerelease" ;; esac
           NOTES="$(awk -v v="## ${GITHUB_REF_NAME#v}" '$0 ~ "^## " {p = index($0, v) == 1} p' app/CHANGELOG.md)"
           NOTES="${NOTES:-See app/CHANGELOG.md}"$'\n\n'"First start of these unsigned builds (SmartScreen, Gatekeeper, AppImage, Android): https://github.com/${GITHUB_REPOSITORY}/blob/${GITHUB_REF_NAME}/app/FIRST-START.md"
+          if ! ls dist/*macos* >/dev/null 2>&1; then NOTES="$NOTES"$'\n\n'"The macOS build is not in this release yet (no GitHub macOS runner was free that day)."; fi
           gh release create "$GITHUB_REF_NAME" dist/* $PRE --title "Waymark Remote ${GITHUB_REF_NAME#v}" --notes "$NOTES"
