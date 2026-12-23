@@ -48,7 +48,7 @@ Android: JDK 17 and the Android SDK, then `cd android && ./gradlew assembleDebug
 
 ## Release
 
-Push a tag `vX.Y.Z`. The release workflow builds the exe and publishes it with `SHA256SUMS.txt`. It adds the signed APK when the repository has the secrets `WAYMARK_KEYSTORE_B64` (the keystore, base64), `WAYMARK_KEYSTORE_PASSWORD`, `WAYMARK_KEY_ALIAS` and `WAYMARK_KEY_PASSWORD`; the same APK then goes into the oros-fdroid repo. The update notice in the app offers only the latest stable release.
+Push a tag `vX.Y.Z`, or on github.com draft a new release with a new tag `vX.Y.Z` (a suffix such as `-beta.1` makes it a pre-release) and publish it. The release workflow builds the exe and publishes it with `SHA256SUMS.txt`. It adds the signed APK when the repository has the secrets `WAYMARK_KEYSTORE_B64` (the keystore, base64), `WAYMARK_KEYSTORE_PASSWORD`, `WAYMARK_KEY_ALIAS` and `WAYMARK_KEY_PASSWORD`; the same APK then goes into the oros-fdroid repo. The update notice in the app offers only the latest stable release.
 
 ## Third-party code
 
