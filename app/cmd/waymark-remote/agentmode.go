@@ -236,6 +236,16 @@ func (a *App) AgentAddSamples() (int, error) {
 	return len(wrote), err
 }
 
+// AgentFolderCloud names the cloud service that syncs the Agent folder, or
+// "": the Agent screen then asks the presenter to choose another folder.
+func (a *App) AgentFolderCloud() string {
+	ag, err := a.getAgent()
+	if err != nil {
+		return ""
+	}
+	return files.CloudSynced(ag.Store().Root())
+}
+
 // AgentOpenFolder shows the folder in the file manager.
 func (a *App) AgentOpenFolder() {
 	ag, err := a.getAgent()

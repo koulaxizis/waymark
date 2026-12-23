@@ -12,6 +12,8 @@ How to start: download the file for your system below, read the first-start note
 
 Tested on real devices: Windows 10 Pro (local account, administrator and standard user), a Xiaomi Android phone (QR pairing, slides, files), LibreOffice Impress, PDF, pictures and video in the show window. Tested only in virtual machines or not yet: two physical computers, unplugging the cable during a show, a Microsoft account, PowerPoint, macOS (experimental), Linux on real hardware, Bluetooth, Agent Lite, pausing the computer's own video player.
 
+Microsoft accounts: Windows often keeps the Desktop and Documents in OneDrive, so an Agent folder there would send the speakers' files to the cloud. The Agent now warns when its folder is synced by OneDrive, iCloud Drive, Dropbox or Google Drive, and Diagnostics names it; keep the app in a folder such as C:\Waymark.
+
 Something not working, or an idea? Open an issue on GitHub (there are short forms) and paste Settings → Diagnostics → Copy text; it holds no names, addresses or keys.
 
 Every change since 0.1 is listed in app/CHANGELOG.md.

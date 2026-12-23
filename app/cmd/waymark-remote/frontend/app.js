@@ -360,6 +360,9 @@ function showPrompt(p) {
 }
 
 let pairOpen = false;
+// The folder last checked for a cloud sync (OneDrive, iCloud Drive…).
+let cloudFor = null;
+
 function renderAgentState() {
   const s = aState;
   if (!s) return;
@@ -385,6 +388,13 @@ function renderAgentState() {
   // one button (Proposal 15, Δ3).
   if (!pairOpen) { $("pairCard").hidden = peers.length > 0; $("pairMore").hidden = peers.length === 0; }
   $("folderPath").textContent = s.folder;
+  if (s.folder !== cloudFor) {
+    cloudFor = s.folder;
+    go().AgentFolderCloud().then((svc) => {
+      $("folderCloud").textContent = svc ? "⚠ " + T("folderCloud", svc, svc) : "";
+      $("folderCloud").hidden = !svc;
+    });
+  }
   $("aFile").textContent = s.file || T("noFile");
   $("aApp").textContent = appName(s);
   $("aSlide").textContent = s.file && s.kind === "video" && s.media

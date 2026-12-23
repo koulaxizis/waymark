@@ -12,6 +12,8 @@ Waymark Remote is not signed with a paid certificate yet, so each system warns o
 4. If that button is missing (some company or school PCs): right-click the file, Properties / Ιδιότητες, tick "Unblock" / «Κατάργηση αποκλεισμού», OK, and start it again.
 5. The first time a Controller waits for its Agents, Windows Firewall may ask about the network. Choose "Allow" / «Να επιτρέπεται» for private networks. A Standard user cannot allow it: the Agent then still works, because it only dials out, and Settings → Diagnostics shows what the firewall does.
 
+6. Signed in with a Microsoft account? Windows often keeps the Desktop and Documents in OneDrive. Put the exe in a folder outside OneDrive (for example `C:\Waymark`), or the Agent's files would be synced to the cloud; the Agent says so when its folder is synced. / Με λογαριασμό Microsoft η Επιφάνεια εργασίας και τα Έγγραφα είναι συχνά στο OneDrive. Βάλτε το exe σε φάκελο έξω από το OneDrive (π.χ. `C:\Waymark`), αλλιώς τα αρχεία του Agent ανεβαίνουν στο cloud· το Agent το λέει όταν ο φάκελός του συγχρονίζεται.
+
 Windows 11 with Smart App Control on blocks unsigned programs with no way around it. Use the browser Controller (waymarked.site/remote/) or Agent Lite (waymarked.site/remote/lite/) on that laptop.
 
 ## macOS
