@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-alt="/el/support/">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -12,7 +12,7 @@
 <meta name="color-scheme" content="dark light">
 <link rel="canonical" href="https://waymarked.site/support/">
 <link rel="alternate" hreflang="en" href="https://waymarked.site/support/">
-<link rel="alternate" hreflang="el" href="https://waymarked.site/support/?lang=el">
+<link rel="alternate" hreflang="el" href="https://waymarked.site/el/support/">
 <link rel="alternate" hreflang="x-default" href="https://waymarked.site/support/">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="stylesheet" href="/palette.css">
@@ -34,16 +34,18 @@
 <meta name="twitter:image" content="https://waymarked.site/og-image.png">
 
 <script>
-  /* Runs before first paint so the chosen language and theme never flash. */
+  /* Runs before first paint so the chosen language and theme never flash.
+     Each page has an English and a Greek address (data-alt names the other one). The address
+     decides the language; the English page sends ?lang=el or a saved Greek choice to /el/. */
   (function () {
-    var d = document.documentElement, lang = null, theme = null;
+    var d = document.documentElement, q = null, saved = null, theme = null;
     try {
-      var q = new URLSearchParams(location.search).get('lang');
-      lang = (q === 'el' || q === 'en') ? q : localStorage.getItem('waymark-lang');
+      q = new URLSearchParams(location.search).get('lang');
+      saved = localStorage.getItem('waymark-lang');
       theme = localStorage.getItem('waymark-theme');
     } catch (e) {}
-    if (lang === 'el') d.lang = 'el';
     if (theme === 'light' || theme === 'dark') d.dataset.theme = theme;
+    if (d.lang !== 'el' && d.dataset.alt && (q === 'el' || (!q && saved === 'el'))) location.replace(d.dataset.alt + location.hash);
   })();
 </script>
 
@@ -326,14 +328,10 @@
 
     document.getElementById('lang-toggle').addEventListener('click', function () {
       var next = d.lang === 'el' ? 'en' : 'el';
-      d.lang = next;
       save('waymark-lang', next);
+      if (d.dataset.alt) { location.href = d.dataset.alt + location.hash; return; }
+      d.lang = next;
       sync();
-      try {
-        var u = new URL(location.href);
-        if (next === 'el') u.searchParams.set('lang', 'el'); else u.searchParams.delete('lang');
-        history.replaceState(null, '', u);
-      } catch (e) {}
     });
 
     document.getElementById('theme-toggle').addEventListener('click', function () {

@@ -1,6 +1,6 @@
 # Waymark
 
-> Waymark is a free, open-source (MIT) suite of lightweight tools for sound engineering, AV and conferences, published at waymarked.site. Every tool is portable and runs locally and offline, with no installation, admin rights, accounts or cloud server needed. Status: public beta, no stable release yet.
+> Waymark is a free, open-source (MIT) suite of lightweight tools for sound engineering, AV and conferences, published at waymarked.site (Greek: waymarked.site/el/). Every tool is portable and runs locally and offline, with no installation, admin rights, accounts or cloud server needed. Status: public beta, no stable release yet.
 
 ## Principles
 
