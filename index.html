@@ -15,6 +15,8 @@
 <link rel="alternate" hreflang="el" href="https://waymarked.site/?lang=el">
 <link rel="alternate" hreflang="x-default" href="https://waymarked.site/">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preload" href="/assets/fonts/serif-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="alternate" type="text/plain" title="LLM summary" href="/llms.txt">
 <link rel="stylesheet" href="/palette.css">
 
@@ -26,7 +28,7 @@
 <meta property="og:image" content="https://waymarked.site/og-image.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Waymark: free, open-source tools for AV and conferences">
+<meta property="og:image:alt" content="Waymark: the operator's laptop and an Android phone running Waymark Remote, beside the words Tools that keep the show on track">
 <meta property="og:locale" content="en_US">
 <meta property="og:locale:alternate" content="el_GR">
 <meta name="twitter:card" content="summary_large_image">
@@ -81,6 +83,11 @@
 </script>
 
 <style>
+  /* Headings: Noto Serif Display (OFL), self-hosted, split by script so a page loads only what it shows. */
+  @font-face { font-family: "WM Serif"; src: url("/assets/fonts/serif-latin.woff2") format("woff2"); font-weight: 500 620; font-display: swap;
+    unicode-range: U+0020-007E, U+00A0-00FF, U+2010-2027, U+2030-203A, U+20AC, U+2122; }
+  @font-face { font-family: "WM Serif"; src: url("/assets/fonts/serif-greek.woff2") format("woff2"); font-weight: 500 620; font-display: swap;
+    unicode-range: U+0370-03FF; }
   *, *::before, *::after { box-sizing: border-box; }
   html { -webkit-text-size-adjust: 100%; }
   body {
@@ -91,17 +98,18 @@
     font-size: 1.0625rem;
     line-height: 1.6;
     text-rendering: optimizeLegibility;
+    overflow-wrap: break-word;
   }
 
   /* Bilingual: every string exists twice; the page language decides which one shows. */
   html[lang="en"] [lang="el"],
   html[lang="el"] [lang="en"] { display: none !important; }
 
-  .wrap { max-width: 64rem; margin: 0 auto; padding: 0 1rem; }
+  .wrap { max-width: 72rem; margin: 0 auto; padding: 0 1rem; }
   @media (min-width: 40rem) { .wrap { padding: 0 1.5rem; } }
 
   /* Top bar */
-  .bar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-top: 1rem; padding-bottom: 1rem; }
+  .bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 1rem; padding-top: 1rem; padding-bottom: 1rem; }
   .brand { display: flex; align-items: center; gap: .625rem; font-weight: 700; font-size: 1.125rem; letter-spacing: .01em; }
   .brand svg { width: 2rem; height: 2rem; flex: none; }
   .controls { display: flex; gap: .5rem; }
@@ -139,25 +147,48 @@
     color: var(--text-secondary); font-size: .875rem;
   }
   .status svg { width: 1rem; height: 1rem; color: var(--warning); flex: none; }
+  h1, h2 { font-family: "WM Serif", Georgia, "Times New Roman", serif; font-weight: 560; }
   h1 {
     margin: 1.25rem 0 1rem;
-    font-size: clamp(2.25rem, 6vw + .5rem, 4rem); line-height: 1.08; letter-spacing: -.02em;
+    font-size: clamp(2.375rem, 4vw + 1rem, 4.25rem); line-height: 1.04; letter-spacing: -.015em;
     text-wrap: balance;
   }
+  .hero { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2.5rem; align-items: center; }
+  h1, h2 { overflow-wrap: break-word; hyphens: auto; }
+  @media (min-width: 60rem) { .wrap.hero { grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 3.5rem; } }
+  .hero-cta { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 1.75rem; }
+  .btn.primary { background: var(--primary); color: var(--on-primary); border-color: transparent; font-weight: 600; text-decoration: none; }
+  .btn.primary:hover { background: var(--primary-hover); }
+
+  /* Device mock-up: real Remote screens in drawn frames. The frames stay dark in both themes, like real devices. */
+  .devices { position: relative; margin: 0; aspect-ratio: 16 / 11.5; perspective: 1800px; }
+  .devices .laptop { position: absolute; left: 0; top: 3%; width: 82%; transform: rotateY(-11deg) rotateX(3deg); transform-origin: 0 50%; }
+  .devices .lid { padding: 2.2%; background: #0b0f0f; border: 1px solid #3a4442; border-radius: .875rem .875rem .25rem .25rem;
+    box-shadow: 0 2.5rem 4rem -1.5rem rgb(0 0 0 / .65); }
+  .devices .base { height: .75rem; margin: 0 -5%; background: linear-gradient(#4a5452, #262d2c); border-radius: 0 0 .875rem .875rem; }
+  .devices .phone { position: absolute; right: 0; bottom: 0; width: 26%; padding: 2.2%; background: #0b0f0f; border: 1px solid #3a4442;
+    border-radius: 1.75rem; box-shadow: 0 2rem 3.5rem -1rem rgb(0 0 0 / .7); }
+  .devices img { display: block; width: 100%; height: auto; border-radius: .375rem; background: #090e0e; }
+  .devices .phone img { border-radius: 1.25rem; }
+  .devices::after { content: ""; position: absolute; inset: auto 5% -8% 20%; height: 40%; z-index: -1;
+    background: radial-gradient(closest-side, color-mix(in oklab, var(--primary) 28%, transparent), transparent); filter: blur(1.5rem); }
+  .devices figcaption { position: absolute; left: 0; bottom: -2.25rem; max-width: 66%; font-size: .8125rem; color: var(--text-tertiary); }
+  @media (max-width: 59.99rem) { .devices { margin-bottom: 2.5rem; } }
   h1 .accent { color: var(--primary); }
-  .lede { max-width: 40rem; margin: 0; font-size: 1.1875rem; color: var(--text-secondary); text-wrap: pretty; }
+  .lede { max-width: 40rem; margin: 0; hyphens: auto; font-size: 1.1875rem; color: var(--text-secondary); text-wrap: pretty; }
 
   /* Sections */
   section { padding: 3rem 0; border-top: 1px solid var(--border); }
   .eyebrow { margin: 0 0 .5rem; font-size: .8125rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--primary); }
   html[lang="el"] .eyebrow { text-transform: none; letter-spacing: .02em; font-size: .875rem; }
-  h2 { margin: 0 0 1rem; font-size: clamp(1.5rem, 2.5vw + .75rem, 2.125rem); line-height: 1.2; letter-spacing: -.01em; text-wrap: balance; }
+  h2 { margin: 0 0 1rem; font-size: clamp(1.75rem, 2.5vw + 1rem, 2.5rem); line-height: 1.15; letter-spacing: -.01em; text-wrap: balance; }
   h3 { margin: 0 0 .375rem; font-size: 1.0625rem; line-height: 1.35; }
   p { margin: 0 0 1rem; }
   .muted { color: var(--text-secondary); }
   .intro { max-width: 42rem; color: var(--text-secondary); }
 
-  .grid { display: grid; gap: 1rem; grid-template-columns: 1fr; margin-top: 1.5rem; }
+  .grid { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); margin-top: 1.5rem; }
+  .card, .stage, .tools li, .roles li, .room > * { min-width: 0; overflow-wrap: break-word; hyphens: auto; }
   @media (min-width: 40rem) { .grid.two, .grid.three { grid-template-columns: repeat(2, 1fr); } }
   @media (min-width: 60rem) { .grid.three { grid-template-columns: repeat(3, 1fr); } }
 
@@ -177,10 +208,40 @@
   .role h3 { display: flex; align-items: baseline; gap: .5rem; flex-wrap: wrap; }
   .role .tag { font-size: .8125rem; font-weight: 500; color: var(--text-tertiary); }
 
-  /* Stages */
-  .stages { list-style: none; margin: 1.5rem 0 0; padding: 0; display: grid; gap: 1rem; }
-  @media (min-width: 48rem) { .stages { grid-template-columns: repeat(3, 1fr); } }
+  /* Roadmap as a waymark trail: solid where we have been, dotted where we are going. */
+  .trail { position: relative; margin-top: 1.5rem; }
+  .trail-line { display: none; }
+  .stages { list-style: none; margin: 0; padding: 0 0 0 1.75rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; position: relative; }
+  .stages::before { content: ""; position: absolute; left: .4375rem; top: .5rem; bottom: .5rem; border-left: 2px dotted var(--primary); opacity: .7; }
+  .stages::after { content: ""; position: absolute; left: .4375rem; top: .5rem; height: 62%; border-left: 2px solid var(--primary); }
   .stage { position: relative; padding: 1.25rem; border-radius: .875rem; background: var(--surface); border: 1px solid var(--border); }
+  .stage::before { content: ""; position: absolute; left: -1.75rem; top: 1.5rem; width: .875rem; height: .875rem; border-radius: 50%;
+    background: var(--bg); border: 2px solid var(--primary); z-index: 1; }
+  .stage.done::before { background: var(--primary); }
+  .stage .state { display: inline-flex; align-items: center; gap: .375rem; margin-left: .5rem; font-size: .875rem; font-weight: 600; vertical-align: .0625rem; }
+  .stage .state svg { width: 1rem; height: 1rem; flex: none; }
+  .state.beta { color: var(--warning); }
+  .state.planned { color: var(--text-tertiary); }
+  .here { display: inline-flex; align-items: center; gap: .5rem; margin: 0 0 1rem; font-size: .9375rem; color: var(--text-secondary); }
+  .here-m, .stage .here-m { display: flex; margin: .875rem 0 0; }
+  .trail > .here { display: none; }
+  .here .pin { width: .875rem; height: .875rem; border-radius: 50%; background: var(--primary); box-shadow: 0 0 0 .375rem color-mix(in oklab, var(--primary) 25%, transparent); }
+  @media (min-width: 48rem) {
+    .stages { grid-template-columns: repeat(3, 1fr); padding: 3.5rem 0 0; }
+    .stages::before, .stages::after { display: none; }
+    .stage::before { left: calc(50% - .4375rem); top: -2.6rem; }
+    .trail-line { display: block; position: absolute; left: 0; right: 0; top: 0; width: 100%; height: 3.5rem; overflow: visible; }
+    .trail-line path { fill: none; stroke: var(--primary); stroke-width: 2.5; stroke-linecap: round; }
+    .trail-line .ahead { stroke-dasharray: 1 9; opacity: .8; }
+    .trail > .here { display: inline-flex; }
+    .here { position: absolute; top: calc(1.375rem - .4375rem); left: calc(63% - .4375rem); margin: 0; }
+    .here-m, .stage .here-m { display: none; }
+    .here > span:not(.pin) { position: absolute; left: 1.5rem; bottom: .9rem; white-space: nowrap; }
+  }
+  @media (min-width: 48rem) and (prefers-reduced-motion: no-preference) {
+    .trail-line .walked { stroke-dasharray: 100; stroke-dashoffset: 100; transition: stroke-dashoffset 1.6s ease-out; }
+    .trail.seen .trail-line .walked { stroke-dashoffset: 0; }
+  }
   .stage .ver {
     display: inline-block; margin-bottom: .625rem; padding: .125rem .625rem; border-radius: .5rem;
     font-variant-numeric: tabular-nums; font-weight: 700; font-size: .9375rem;
@@ -188,6 +249,35 @@
   }
   .stage p { margin: 0; color: var(--text-secondary); font-size: 1rem; }
   .note { margin-top: 1rem; font-size: .9375rem; color: var(--text-tertiary); }
+
+  /* How it works: the room diagram */
+  .room { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; margin-top: 1.5rem; align-items: center; }
+  @media (min-width: 56rem) { .room { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 2rem; } }
+  .room svg { width: 100%; height: auto; display: block; }
+  .room svg text { font-family: inherit; fill: var(--text); font-size: 24px; }
+  .room svg .sub { fill: var(--text-secondary); font-size: 19px; }
+  .room svg .faint { fill: var(--text-tertiary); }
+  .room .floor { fill: color-mix(in oklab, var(--primary) 7%, transparent); stroke: var(--primary); stroke-opacity: .55; stroke-dasharray: 6 8; }
+  .room .dev-top { fill: var(--surface-raised); stroke: var(--border-strong); }
+  .room .dev-face { fill: var(--surface); stroke: var(--border-strong); }
+  .room { --room-scr: var(--brand-700); }
+  html[data-theme="light"] .room { --room-scr: var(--brand-300); }
+  @media (prefers-color-scheme: light) { html:not([data-theme]) .room { --room-scr: var(--brand-300); } }
+  .room .dev-scr { fill: var(--room-scr); }
+  .room .link { stroke: var(--primary); stroke-width: 2.5; fill: none; }
+  .room .dot { fill: var(--primary); }
+  .room .relay { stroke: var(--text-tertiary); stroke-dasharray: 4 6; fill: none; }
+  .room .node, .room .link, .room .dot { transition: opacity .2s ease; }
+  .room[data-active] .node:not(.on), .room[data-active] .link:not(.on), .room[data-active] .dot:not(.on) { opacity: .25; }
+  .roles { list-style: none; margin: 0; padding: 0; display: grid; gap: .625rem; }
+  .roles li { padding: .875rem 1rem; border-radius: .875rem; background: var(--surface); border: 1px solid var(--border); transition: border-color .2s ease; }
+  .roles li.on { border-color: var(--primary); }
+  .roles h3 { margin: 0 0 .25rem; }
+  .roles h3 button { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: .5rem; min-height: 1.75rem; }
+  .roles h3 button::before { content: ""; width: .625rem; height: .625rem; border-radius: 50%; border: 2px solid var(--primary); }
+  .roles li.on h3 button::before { background: var(--primary); }
+  .roles h3 button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; border-radius: .25rem; }
+  .roles p { margin: 0; color: var(--text-secondary); font-size: 1rem; }
 
   /* Platforms */
   .platforms { list-style: none; margin: 1.5rem 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: .625rem; }
@@ -199,7 +289,7 @@
   .platforms span.k { color: var(--text-tertiary); }
 
   /* Later tools */
-  .tools { list-style: none; margin: 1.5rem 0 0; padding: 0; display: grid; gap: .75rem; }
+  .tools { list-style: none; margin: 1.5rem 0 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; }
   @media (min-width: 40rem) { .tools { grid-template-columns: repeat(2, 1fr); } }
   .tools li { padding: 1rem 1.25rem; border-radius: .875rem; background: var(--surface); border: 1px solid var(--border); }
   .tools h3 { margin-bottom: .25rem; }
@@ -207,7 +297,8 @@
 
   footer { padding: 2.5rem 0 3rem; border-top: 1px solid var(--border); color: var(--text-tertiary); font-size: .9375rem; }
   footer p { margin: 0 0 .375rem; }
-  footer a { color: var(--primary); }
+  footer a { color: var(--primary); overflow-wrap: anywhere; }
+  .controls { flex-wrap: wrap; }
   footer a:hover { color: var(--primary-hover); }
 
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
@@ -238,6 +329,7 @@
 
 <main>
   <div class="wrap hero">
+   <div>
     <p class="status">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9z"/></svg>
       <span lang="en">Public beta · no stable release yet</span>
@@ -251,6 +343,22 @@
       <span lang="en">Waymark is a free, open-source suite of lightweight tools for sound engineering, AV and conferences. Every tool runs locally and offline, with no installation, no accounts and no cloud server needed.</span>
       <span lang="el">Το Waymark είναι μια δωρεάν σειρά ελαφριών εργαλείων ανοιχτού κώδικα για ηχοληψία, οπτικοακουστικά και συνέδρια. Κάθε εργαλείο τρέχει τοπικά και offline, χωρίς εγκατάσταση, λογαριασμούς ή ανάγκη για cloud server.</span>
     </p>
+    <p class="hero-cta"><a class="btn primary" href="#how"><span lang="en">See how Remote works</span><span lang="el">Δες πώς δουλεύει το Remote</span></a></p>
+   </div>
+    <figure class="devices">
+      <div class="laptop">
+        <div class="lid">
+          <img lang="en" src="/assets/remote/controller-en.webp" width="1200" height="837" loading="lazy" decoding="async" alt="Waymark Remote on the operator's laptop: slide 7 of 24 showing, Previous and Next buttons, talk timer at 12:48 and the current and next slide">
+          <img lang="el" src="/assets/remote/controller-el.webp" width="1200" height="837" loading="lazy" decoding="async" alt="Το Waymark Remote στο laptop του χειριστή: διαφάνεια 7 από 24 σε προβολή, κουμπιά Προηγ. και Επόμ., χρόνος ομιλίας 12:48 και η τρέχουσα και η επόμενη διαφάνεια">
+        </div>
+        <div class="base"></div>
+      </div>
+      <div class="phone">
+        <img lang="en" src="/assets/remote/phone-en.webp" width="460" height="920" loading="lazy" decoding="async" alt="The same presentation controlled from an Android phone, with large Previous and Next buttons">
+        <img lang="el" src="/assets/remote/phone-el.webp" width="460" height="920" loading="lazy" decoding="async" alt="Η ίδια παρουσίαση από κινητό Android, με μεγάλα κουμπιά Προηγ. και Επόμ.">
+      </div>
+      <figcaption><span lang="en">Real Waymark Remote screens, with sample texts.</span><span lang="el">Πραγματικές οθόνες του Waymark Remote, με δείγματα κειμένων.</span></figcaption>
+    </figure>
   </div>
 
   <section aria-labelledby="h-principles">
@@ -303,19 +411,56 @@
         <span lang="en">A minimal remote tool for events. It connects the operator, the secretariat and the speaker's laptop over any local network, to open, check and control presentations and to move files, without installing anything on the speaker's computer.</span>
         <span lang="el">Ένα minimal εργαλείο απομακρυσμένης σύνδεσης για εκδηλώσεις. Συνδέει τον χειριστή, τη γραμματεία και το laptop του ομιλητή σε οποιοδήποτε τοπικό δίκτυο, για να ανοίγουν, να ελέγχουν και να χειρίζονται παρουσιάσεις και να μεταφέρουν αρχεία, χωρίς να εγκατασταθεί τίποτα στον υπολογιστή του ομιλητή.</span>
       </p>
-      <div class="grid three">
-        <div class="card role">
-          <h3><span lang="en">Secretariat</span><span lang="el">Γραμματεία</span></h3>
-          <p><span lang="en">Sends presentations to the right room, day and session, and sees what each room is showing. Files from the secretariat never open on their own.</span><span lang="el">Στέλνει τις παρουσιάσεις στη σωστή αίθουσα, μέρα και συνεδρία, και βλέπει τι δείχνει κάθε αίθουσα. Αρχείο από τη γραμματεία δεν ανοίγει ποτέ μόνο του.</span></p>
-        </div>
-        <div class="card role">
-          <h3><span lang="en">Operator</span><span lang="el">Χειριστής</span></h3>
-          <p><span lang="en">Opens and runs the presentation from another laptop or an Android phone: start, next, previous, go to slide, black screen, end.</span><span lang="el">Ανοίγει και τρέχει την παρουσίαση από άλλο laptop ή κινητό Android: έναρξη, επόμενη, προηγούμενη, μετάβαση σε διαφάνεια, μαύρη οθόνη, τέλος.</span></p>
-        </div>
-        <div class="card role">
-          <h3><span lang="en">Overview</span><span lang="el">Εποπτεία</span></h3>
-          <p><span lang="en">Watches every room at once (file, slide n of N, who is in control) and can take over when something goes wrong.</span><span lang="el">Βλέπει όλες τις αίθουσες μαζί (αρχείο, διαφάνεια n από N, ποιος έχει τον έλεγχο) και παίρνει τον έλεγχο όταν κάτι στραβώσει.</span></p>
-        </div>
+      <div class="room" id="how">
+        <svg viewBox="0 0 820 600" role="img" aria-labelledby="room-title">
+          <title id="room-title">How Waymark Remote connects a room: the secretariat, the operator with a laptop or phone, the overview and the speaker's laptop all join one local network switch or Wi-Fi. Nothing leaves the room; an optional relay that you host yourself sits outside.</title>
+          <defs>
+            <g id="dev-laptop"><path style="fill:var(--surface-raised);stroke:var(--border-strong)" d="M0 30 L70 -10 L140 30 L70 70Z"/><path style="fill:var(--room-scr)" d="M14 30 L70 -2 L126 30 L70 62Z" opacity=".55"/><path style="fill:var(--surface);stroke:var(--border-strong)" d="M70 -10 L70 -80 L140 -40 L140 30Z"/><path style="fill:var(--room-scr)" d="M78 -66 L132 -35 L132 18 L78 -13Z"/></g>
+          </defs>
+          <path class="floor" d="M410 90 L780 300 L410 510 L40 300Z"/>
+          <text class="faint" x="410" y="560" text-anchor="middle"><tspan lang="en">The room · local network</tspan><tspan lang="el">Η αίθουσα · τοπικό δίκτυο</tspan></text>
+          <path class="link" data-role="sec" d="M410 300 L210 196"/><circle class="dot" data-role="sec" cx="322" cy="254" r="5"/>
+          <path class="link" data-role="agent" d="M410 300 L610 196"/><circle class="dot" data-role="agent" cx="500" cy="253" r="5"/>
+          <path class="link" data-role="op" d="M410 300 L230 404"/><circle class="dot" data-role="op" cx="330" cy="346" r="5"/>
+          <path class="link" data-role="op" d="M410 300 L380 470"/>
+          <path class="link" data-role="ov" d="M410 300 L612 404"/><circle class="dot" data-role="ov" cx="511" cy="352" r="5"/>
+          <path d="M380 300 L410 283 L440 300 L410 317Z" class="dev-top" style="stroke:var(--primary);stroke-width:2"/>
+          <text class="sub" x="452" y="306" style="font-size:16px">switch / Wi-Fi</text>
+          <g class="node" data-role="sec"><use href="#dev-laptop" x="140" y="170"/>
+            <text x="210" y="262" text-anchor="middle" font-weight="600"><tspan lang="en">Secretariat</tspan><tspan lang="el">Γραμματεία</tspan></text>
+            <text class="sub" x="210" y="290" text-anchor="middle"><tspan lang="en">sends files</tspan><tspan lang="el">στέλνει αρχεία</tspan></text></g>
+          <g class="node" data-role="agent"><use href="#dev-laptop" x="540" y="170"/>
+            <text x="610" y="262" text-anchor="middle" font-weight="600"><tspan lang="en">Speaker's laptop</tspan><tspan lang="el">Laptop ομιλητή</tspan></text>
+            <text class="sub" x="610" y="290" text-anchor="middle">Agent · 7 / 24</text></g>
+          <g class="node" data-role="op"><use href="#dev-laptop" x="150" y="384"/>
+            <text x="200" y="478" text-anchor="middle" font-weight="600"><tspan lang="en">Operator</tspan><tspan lang="el">Χειριστής</tspan></text>
+            <text class="sub" x="200" y="506" text-anchor="middle"><tspan lang="en">laptop or phone</tspan><tspan lang="el">laptop ή κινητό</tspan></text>
+            <g transform="translate(368 470)"><path class="dev-face" d="M0 20 L24 6 L40 16 L16 30Z"/><path class="dev-top" d="M0 20 L0 -34 L24 -48 L24 6Z"/><path class="dev-scr" d="M4 14 L4 -30 L20 -40 L20 0Z"/></g></g>
+          <g class="node" data-role="ov"><g transform="translate(576 400)"><path class="dev-face" d="M0 0 L0 -62 L74 -20 L74 42Z"/><path class="dev-scr" d="M6 -4 L6 -50 L68 -15 L68 32Z"/><path class="dev-top" d="M30 30 L44 38 L44 52 L30 44Z"/></g>
+            <text x="612" y="478" text-anchor="middle" font-weight="600"><tspan lang="en">Overview</tspan><tspan lang="el">Εποπτεία</tspan></text>
+            <text class="sub" x="612" y="506" text-anchor="middle"><tspan lang="en">every room at once</tspan><tspan lang="el">όλες οι αίθουσες</tspan></text></g>
+          <path class="relay" d="M620 128 C 680 70, 730 60, 742 48"/>
+          <rect class="relay" x="650" y="8" width="164" height="40" rx="20"/>
+          <text class="sub" x="732" y="35" text-anchor="middle"><tspan lang="en">your own relay</tspan><tspan lang="el">δικό σου relay</tspan></text>
+        </svg>
+        <ul class="roles">
+          <li data-role="sec">
+            <h3><button type="button" aria-pressed="false"><span lang="en">Secretariat</span><span lang="el">Γραμματεία</span></button></h3>
+            <p><span lang="en">Sends presentations to the right room, day and session, and sees what each room is showing. Files from the secretariat never open on their own.</span><span lang="el">Στέλνει τις παρουσιάσεις στη σωστή αίθουσα, μέρα και συνεδρία, και βλέπει τι δείχνει κάθε αίθουσα. Αρχείο από τη γραμματεία δεν ανοίγει ποτέ μόνο του.</span></p>
+          </li>
+          <li data-role="op">
+            <h3><button type="button" aria-pressed="false"><span lang="en">Operator</span><span lang="el">Χειριστής</span></button></h3>
+            <p><span lang="en">Opens and runs the presentation from another laptop or an Android phone: start, next, previous, go to slide, black screen, end.</span><span lang="el">Ανοίγει και τρέχει την παρουσίαση από άλλο laptop ή κινητό Android: έναρξη, επόμενη, προηγούμενη, μετάβαση σε διαφάνεια, μαύρη οθόνη, τέλος.</span></p>
+          </li>
+          <li data-role="ov">
+            <h3><button type="button" aria-pressed="false"><span lang="en">Overview</span><span lang="el">Εποπτεία</span></button></h3>
+            <p><span lang="en">Watches every room at once (file, slide n of N, who is in control) and can take over when something goes wrong.</span><span lang="el">Βλέπει όλες τις αίθουσες μαζί (αρχείο, διαφάνεια n από N, ποιος έχει τον έλεγχο) και παίρνει τον έλεγχο όταν κάτι στραβώσει.</span></p>
+          </li>
+          <li data-role="agent">
+            <h3><button type="button" aria-pressed="false"><span lang="en">Speaker's laptop (Agent)</span><span lang="el">Laptop ομιλητή (Agent)</span></button></h3>
+            <p><span lang="en">Plays the presentation. Nobody connects without pairing here, a sign shows while someone is connected, and the speaker can lower or refuse any permission.</span><span lang="el">Παίζει την παρουσίαση. Κανείς δεν συνδέεται χωρίς ζευγάρωμα εδώ, μια ένδειξη φαίνεται όσο υπάρχει σύνδεση, και ο ομιλητής μπορεί να μειώσει ή να αρνηθεί κάθε άδεια.</span></p>
+          </li>
+        </ul>
       </div>
       <div class="grid two">
         <div class="card">
@@ -337,23 +482,31 @@
         <span lang="en">Released in three steps</span>
         <span lang="el">Βγαίνει σε τρία βήματα</span>
       </h2>
+      <div class="trail">
+      <svg class="trail-line" viewBox="0 0 1000 56" preserveAspectRatio="none" aria-hidden="true">
+        <path class="ahead" d="M630 22 C 720 6, 800 30, 860 26 S 960 14, 1000 18"/>
+        <path class="walked" pathLength="100" d="M0 30 C 80 44, 140 34, 167 28 S 330 6, 500 26 S 600 30, 630 22"/>
+      </svg>
+      <p class="here"><span class="pin" aria-hidden="true"></span><span lang="en">You are here: Remote 0.2.3-beta.1</span><span lang="el">Είσαι εδώ: Remote 0.2.3-beta.1</span></p>
       <ol class="stages">
-        <li class="stage">
-          <span class="ver">0.1</span>
+        <li class="stage done">
+          <span class="ver">0.1</span><span class="state beta"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2 22 12 12 22 2 12Z"/></svg><span lang="en">Beta</span><span lang="el">Beta</span></span>
           <h3><span lang="en">Presentations and files</span><span lang="el">Παρουσιάσεις και αρχεία</span></h3>
           <p><span lang="en">Open, check and control presentations. Shared folders with drag-and-drop file transfer.</span><span lang="el">Άνοιγμα, έλεγχος και χειρισμός παρουσιάσεων. Κοινοί φάκελοι με μεταφορά αρχείων με σύρσιμο.</span></p>
         </li>
-        <li class="stage">
-          <span class="ver">0.2</span>
+        <li class="stage done">
+          <span class="ver">0.2</span><span class="state beta"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2 22 12 12 22 2 12Z"/></svg><span lang="en">Beta</span><span lang="el">Beta</span></span>
           <h3><span lang="en">Screen view and Agent Lite</span><span lang="el">Προβολή οθόνης και Agent Lite</span></h3>
           <p><span lang="en">See the speaker's screen from the operator's seat, plus a browser-only Agent for computers where nothing can be run.</span><span lang="el">Η οθόνη του ομιλητή στη θέση του χειριστή, και ένα Agent μόνο μέσα από τον browser για υπολογιστές όπου δεν τρέχει τίποτα άλλο.</span></p>
+          <p class="here here-m"><span class="pin" aria-hidden="true"></span><span lang="en">You are here: Remote 0.2.3-beta.1</span><span lang="el">Είσαι εδώ: Remote 0.2.3-beta.1</span></p>
         </li>
         <li class="stage">
-          <span class="ver">0.3</span>
+          <span class="ver">0.3</span><span class="state planned"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><circle cx="12" cy="12" r="8"/></svg><span lang="en">Planned</span><span lang="el">Σχεδιάζεται</span></span>
           <h3><span lang="en">Full remote control</span><span lang="el">Πλήρης απομακρυσμένος έλεγχος</span></h3>
           <p><span lang="en">Mouse and keyboard on the speaker's laptop with live video, for the moments when nothing else will do.</span><span lang="el">Ποντίκι και πληκτρολόγιο στο laptop του ομιλητή με ζωντανή εικόνα, για τις στιγμές που τίποτα άλλο δεν αρκεί.</span></p>
         </li>
       </ol>
+      </div>
       <p class="note"><span lang="en">Steps 0.1 and 0.2 are in public beta, so that people who run events can try them and report back. There are no dates yet: each step becomes stable once it has been tested on real equipment, including under poor network conditions.</span><span lang="el">Τα βήματα 0.1 και 0.2 είναι σε δημόσια beta, για να τα δοκιμάσουν όσοι οργανώνουν εκδηλώσεις και να πουν τη γνώμη τους. Δεν υπάρχουν ακόμη ημερομηνίες: κάθε βήμα γίνεται σταθερό όταν έχει δοκιμαστεί σε πραγματικό εξοπλισμό, και σε δύσκολες συνθήκες δικτύου.</span></p>
     </div>
   </section>
@@ -436,6 +589,35 @@
         history.replaceState(null, '', u);
       } catch (e) {}
     });
+
+    /* Room diagram: a role picked in the list lights up its devices and links. */
+    var room = document.querySelector('.room');
+    if (room) {
+      var items = room.querySelectorAll('.roles li');
+      var pick = function (role) {
+        if (role) room.dataset.active = role; else delete room.dataset.active;
+        room.querySelectorAll('[data-role]').forEach(function (el) {
+          el.classList.toggle('on', el.dataset.role === role);
+        });
+        items.forEach(function (li) {
+          li.querySelector('button').setAttribute('aria-pressed', li.dataset.role === role ? 'true' : 'false');
+        });
+      };
+      items.forEach(function (li) {
+        li.querySelector('button').addEventListener('click', function () {
+          pick(room.dataset.active === li.dataset.role ? null : li.dataset.role);
+        });
+      });
+    }
+
+    /* Roadmap trail: the walked part draws itself once it comes into view (CSS skips it under reduced motion). */
+    var trail = document.querySelector('.trail');
+    if (trail && 'IntersectionObserver' in window) {
+      var io = new IntersectionObserver(function (es) {
+        if (es[0].isIntersecting) { trail.classList.add('seen'); io.disconnect(); }
+      }, { threshold: 0.4 });
+      io.observe(trail);
+    } else if (trail) { trail.classList.add('seen'); }
 
     document.getElementById('theme-toggle').addEventListener('click', function () {
       var current = d.dataset.theme ||
