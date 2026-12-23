@@ -170,3 +170,25 @@ func TestAskAgainWaits(t *testing.T) {
 		t.Fatalf("ask after the wait: %+v", r)
 	}
 }
+
+// TestNoPairingUnderFullControl: while someone has mouse and keys, a new
+// pairing is refused without asking the presenter (finding 4).
+func TestNoPairingUnderFullControl(t *testing.T) {
+	a, p, link := newTestAgent(t, quietUI{}, nil)
+	asked := 0
+	prompt := a.PairingPrompt(func(string, string, proto.Role) (proto.Role, bool) { asked++; return proto.RoleOperator, true })
+	if _, ok := prompt("1234", "phone", proto.RoleOperator); !ok || asked != 1 {
+		t.Fatal("without full control the presenter must be asked")
+	}
+	a.handle(p, link, proto.Msg{V: 1, T: proto.TCmd, ID: "a", Cmd: proto.CmdRemoteAsk})
+	for i := 0; i < 100 && a.State().Remote == nil; i++ {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if _, ok := prompt("1234", "phone", proto.RoleSupervisor); ok || asked != 1 {
+		t.Fatal("a pairing went through during full control")
+	}
+	a.EndRemote(proto.RemoteEndReleased)
+	if _, ok := prompt("1234", "phone", proto.RoleOperator); !ok || asked != 2 {
+		t.Fatal("after full control ended the presenter must be asked again")
+	}
+}

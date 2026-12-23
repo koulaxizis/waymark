@@ -327,3 +327,28 @@ func (a *Agent) remoteTick() {
 		a.EndRemote(proto.RemoteEndLost)
 	}
 }
+
+// PairingPrompt wraps the presenter's "accept this connection?" question:
+// while someone has full control (mouse and keys), a new pairing is refused
+// without asking, because that someone could answer the question on the
+// presenter's screen themselves (security review, finding 4; Chris,
+// 2026-12-23).
+func (a *Agent) PairingPrompt(ask func(sas, peerName string, role proto.Role) (proto.Role, bool)) func(sas, peerName string, role proto.Role) (proto.Role, bool) {
+	return func(sas, peerName string, role proto.Role) (proto.Role, bool) {
+		if who := a.fullControlBy(); who != "" {
+			a.ui.Log("new connection from %s refused: %s has full control; end it first", peerName, who)
+			return "", false
+		}
+		return ask(sas, peerName, role)
+	}
+}
+
+// fullControlBy names who has mouse and keys now, or "".
+func (a *Agent) fullControlBy() string {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if s := a.session; s != nil && !s.Ended() && s.Mode == proto.RemoteFull {
+		return s.Name
+	}
+	return ""
+}

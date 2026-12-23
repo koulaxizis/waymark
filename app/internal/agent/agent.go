@@ -295,7 +295,7 @@ func (a *Agent) Pres() *pres.Manager { return a.pres }
 // Connect pairs with a Controller from a typed code and keeps the link up
 // until DisconnectAll or 24 hours.
 func (a *Agent) Connect(code string) error {
-	pr, conn, err := pair.Dial(code, a.Name, a.ui.Prompt)
+	pr, conn, err := pair.Dial(code, a.Name, a.PairingPrompt(a.ui.Prompt))
 	if err != nil {
 		return err
 	}
