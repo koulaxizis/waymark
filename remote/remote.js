@@ -10,7 +10,7 @@
 // reload, a new address) comes back without a new QR (Proposal 13).
 import { T, setLang, lang, applyI18n, errText } from "./i18n.js";
 import { Sha256 } from "./sha256.js";
-import { initTimer, redrawTimer, initPreview, updatePreview, initScreen, showScreen, initCheck, runCheck, redrawCheck } from "./stage.js";
+import { initTimer, redrawTimer, initPreview, updatePreview, initScreen, showScreen, initCheck, runCheck, redrawCheck, OPENABLE, initMedia, updateMedia } from "./stage.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -834,6 +834,16 @@ function renderTop() {
       : `<span class="status ok">${esc(T("online"))} · <span class="num">${latency < 1 ? "<1" : latency} ms</span>${via}</span>`;
 }
 
+// appName names what shows the open file: the application, or the kind
+// and the built-in viewer for pictures and videos. appText is it for HTML.
+function appName(s) {
+  if (!s.app) return "";
+  if ((s.kind === "images" || s.kind === "video") && s.app === "viewer") return `${T("kind_" + s.kind)} · ${T("app_viewer_media")}`;
+  if (s.kind === "video") return `${T("kind_video")} · ${T("app_" + s.app)}`;
+  return T("app_" + s.app);
+}
+function appText(s) { return s.app ? " · " + esc(appName(s)) : ""; }
+
 function slideText(s) {
   if (!s || !s.file) return "–";
   if (!s.slide) return s.slides ? `? / ${s.slides}` : "?";
@@ -857,8 +867,8 @@ function renderLive() {
   $("tabScreen").hidden = !canPres;
   if (!canPres && $("paneFiles").hidden) tab("files");
   $("cFile").textContent = s.file ? s.file : T("noFile");
-  $("cStatus").innerHTML = statusBadge(s.status) + (s.app ? ` · ${esc(T("app_" + s.app))}` : "");
-  $("cSlide").textContent = slideText(s);
+  $("cStatus").innerHTML = statusBadge(s.status) + appText(s);
+  $("cSlide").textContent = updateMedia(s, holder) || slideText(s);
   $("bCheck").hidden = !s.file;
   // A newer version of the open file arrived (Β4): one tap opens it.
   $("cNewer").hidden = !s.fileNewer;
@@ -932,6 +942,7 @@ function wireLive() {
   }, () => agent?.role !== "secretariat", (path) => openPres(path), errMsg);
   $("bCheck").onclick = () => agent?.state?.file && runCheck(agent.state.file);
   $("bOpenNewer").onclick = async () => agent.state?.fileNewer && handle(await call("pres.open", { path: agent.state.fileNewer }));
+  initMedia((a) => cmd("pres.media", a)());
   $("bPrev").onclick = cmd("pres.prev");
   $("bNext").onclick = cmd("pres.next");
   $("bStart").onclick = cmd("pres.start");
@@ -947,7 +958,8 @@ function wireLive() {
   document.addEventListener("keydown", (e) => {
     if (phase !== "live" || !$("paneFiles").hidden || e.target.matches("input,select,textarea") || document.querySelector("dialog[open]")) return;
     const map = { ArrowRight: "pres.next", PageDown: "pres.next", " ": "pres.next", ArrowLeft: "pres.prev", PageUp: "pres.prev", Escape: "pres.end", F5: "pres.start" };
-    if (map[e.key]) { e.preventDefault(); cmd(map[e.key])(); }
+    if (e.key === " " && agent?.state?.kind === "video") { e.preventDefault(); cmd("pres.media", { act: "toggle" })(); }
+    else if (map[e.key]) { e.preventDefault(); cmd(map[e.key])(); }
     else if (e.key === "b" || e.key === "B" || e.key === ".") { e.preventDefault(); $("bBlack").click(); }
   });
   $("fUpload").onchange = (e) => { uploadList([...e.target.files].map((f) => ({ file: f, rel: f.name }))); e.target.value = ""; };
@@ -1016,17 +1028,18 @@ function renderFiles() {
   const locale = lang() === "el" ? "el-GR" : "en-GB";
   const rows = inDir.map((e) => {
     const name = e.path.split("/").pop();
-    const openable = /\.(pptx|ppt|key|odp|pdf)$/i.test(name);
+    const openable = OPENABLE.test(name);
     return `<tr data-path="${esc(e.path)}" data-dir="${e.dir ? 1 : 0}"${e.newer ? ' class="older"' : ""}>
       <td><span class="fname">${e.dir ? ICON_DIR : ICON_FILE}<span>${e.dir ? `<a href="#" data-act="cd">${esc(name)}</a>` : esc(name)}</span>${e.open ? `<span class="open-tag">${esc(T("inUse"))}</span>` : ""}${e.latest ? `<span class="ver new">${esc(T("verNew"))}</span>` : ""}${e.newer ? `<span class="ver old">${esc(T("verOld"))}</span>` : ""}</span></td>
       <td class="small muted num">${e.dir ? "" : fmtSize(e.size)}</td>
       <td class="small muted num">${new Date(e.mtime * 1000).toLocaleString(locale, { hour12: false, dateStyle: "short", timeStyle: "short" })}</td>
       <td class="act">
         ${!e.dir && openable && agent.role !== "secretariat" ? `<button class="btn ghost small" type="button" data-act="open">${esc(T("openPres"))}</button>` : ""}
+        ${e.dir && agent.role !== "secretariat" ? `<button class="btn ghost small" type="button" data-act="open">${esc(T("openShow"))}</button>` : ""}
         ${e.dir ? "" : `<button class="btn ghost small" type="button" data-act="get" title="${esc(T("download"))}" aria-label="${esc(T("download"))}">↓</button>`}
         <details class="more"><summary class="btn ghost small" title="${esc(T("more"))}" aria-label="${esc(T("more"))}">⋯</summary>
           <div class="menu">
-            ${!e.dir && openable ? `<button class="btn ghost" type="button" data-act="check">✓ ${esc(T("checkBtn"))}</button>` : ""}
+            ${e.dir || openable ? `<button class="btn ghost" type="button" data-act="check">✓ ${esc(T("checkBtn"))}</button>` : ""}
             <button class="btn ghost" type="button" data-act="ren">✎ ${esc(T("rename"))}</button>
             <button class="btn ghost" type="button" data-act="del">🗑 ${esc(T("delete"))}</button>
           </div></details></td></tr>`;

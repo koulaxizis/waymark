@@ -54,7 +54,8 @@ func (a *App) startAgent() error {
 	}
 	openers = append(openers,
 		pres.Impress(filepath.Join(store.Root(), ".waymark", "libreoffice")),
-		pres.SystemViewer())
+		pres.SystemViewer(),
+		pres.SystemVideo())
 	pm := pres.NewManager(openers...)
 	ag := agent.New(name, Version, store, pm, &agentUI{app: a})
 	ag.SetCapture(screen.Capture)
@@ -252,28 +253,53 @@ func (a *App) AgentOpenFolder() {
 	}
 }
 
-// viewer is the built-in PDF viewer: pdf.js in this window, full screen on
-// the projector. It knows the slide number and can jump and black out.
+// viewer is the built-in viewer in this window, full screen on the
+// projector: a PDF (pdf.js), the pictures of a folder one by one, or a video
+// (Proposal 17). It knows the slide number and can jump and black out.
 type viewer struct {
 	app *App
 
 	mu     sync.Mutex
 	file   string
+	kind   string   // proto.KindSlides, KindImages, KindVideo
+	images []string // the pictures of a folder show, in order
 	slide  int
 	slides int
 	state  string
 	shown  bool
+	media  proto.Media
 
 	thumbs map[string]chan []byte // slide pictures the page is drawing, by request id
 }
 
 func (v *viewer) opener() pres.Opener {
-	return pres.Opener{Name: "viewer", Exts: []string{".pdf"}, Open: v.open}
+	exts := []string{".pdf"}
+	for e := range proto.ImageExt {
+		exts = append(exts, e)
+	}
+	for e := range proto.BuiltinVideoExt {
+		exts = append(exts, e)
+	}
+	return pres.Opener{Name: "viewer", Exts: exts, Dirs: true, Open: v.open}
 }
 
 func (v *viewer) path() string {
 	v.mu.Lock()
 	defer v.mu.Unlock()
+	return v.file
+}
+
+// servePath is the file the page asks for: picture n of a folder show, or
+// the open file.
+func (v *viewer) servePath(n int) string {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	if v.kind == proto.KindImages {
+		if n < 1 || n > len(v.images) {
+			return ""
+		}
+		return v.images[n-1]
+	}
 	return v.file
 }
 
@@ -284,10 +310,53 @@ func (v *viewer) active() bool {
 }
 
 func (v *viewer) open(path string) (pres.Driver, error) {
+	kind, slide := proto.KindSlides, 1
+	var images []string
+	st, err := os.Stat(path)
+	if err != nil {
+		return nil, pres.Errf(proto.ErrNotFound, "the file is gone")
+	}
+	ext := strings.ToLower(filepath.Ext(path))
+	switch {
+	case st.IsDir() || proto.ImageExt[ext]:
+		// A folder shows its pictures; a picture shows its folder's,
+		// from that one.
+		dir, first := path, ""
+		if !st.IsDir() {
+			dir, first = filepath.Dir(path), filepath.Base(path)
+		}
+		names, err := pres.ImageSet(dir)
+		if err != nil {
+			return nil, pres.Errf(proto.ErrIO, "the folder cannot be read")
+		}
+		if len(names) == 0 {
+			return nil, pres.Errf(proto.ErrFileType, "there are no pictures (.jpg .png .webp .gif) in this folder")
+		}
+		for i, n := range names {
+			images = append(images, filepath.Join(dir, n))
+			if n == first {
+				slide = i + 1
+			}
+		}
+		kind = proto.KindImages
+	case proto.BuiltinVideoExt[ext]:
+		kind = proto.KindVideo
+	}
+	src := ""
+	if kind == proto.KindVideo {
+		if src, err = media.serve(path); err != nil {
+			return nil, pres.Errf(proto.ErrIO, "the video cannot be served to the player: "+err.Error())
+		}
+	} else {
+		media.stop()
+	}
 	v.mu.Lock()
-	v.file, v.slide, v.slides, v.state, v.shown = path, 1, 0, proto.StatusOpen, false
+	v.file, v.kind, v.images = path, kind, images
+	v.slide, v.slides, v.state, v.shown = slide, len(images), proto.StatusOpen, false
+	v.media = proto.Media{Vol: 1, Full: true}
 	v.mu.Unlock()
-	v.app.emit("viewer:open", map[string]any{"name": filepath.Base(path), "t": time.Now().UnixNano()})
+	v.app.emit("viewer:open", map[string]any{"name": filepath.Base(path), "t": time.Now().UnixNano(),
+		"kind": kind, "slides": len(images), "slide": slide, "src": src})
 	return v, nil
 }
 
@@ -299,6 +368,9 @@ func (v *viewer) Start(from int) error {
 		from = v.slide
 		if !v.shown || from < 1 {
 			from = 1
+			if v.kind == proto.KindImages && v.slide > 1 && !v.shown {
+				from = v.slide // the picture that was opened
+			}
 		}
 	}
 	v.shown = true
@@ -327,12 +399,30 @@ func (v *viewer) Next() error { return v.cmd("next", nil) }
 func (v *viewer) Prev() error { return v.cmd("prev", nil) }
 func (v *viewer) Goto(n int) error {
 	v.mu.Lock()
-	total := v.slides
+	total, kind := v.slides, v.kind
 	v.mu.Unlock()
+	if kind == proto.KindVideo {
+		return pres.Errf(proto.ErrUnsupported, "a video has no slides")
+	}
 	if total > 0 && n > total {
 		return pres.Errf(proto.ErrBadRequest, "the presentation has fewer slides")
 	}
 	return v.cmd("goto", n)
+}
+
+// Media plays, pauses, seeks or sets the volume of the video.
+func (v *viewer) Media(a proto.MediaArgs) error {
+	v.mu.Lock()
+	kind, shown := v.kind, v.shown
+	v.mu.Unlock()
+	if kind != proto.KindVideo {
+		return pres.Errf(proto.ErrUnsupported, "what is open is not a video")
+	}
+	if !shown {
+		return pres.Errf(proto.ErrBadRequest, "the video is not showing; press Start")
+	}
+	v.app.emit("viewer:media", a)
+	return nil
 }
 
 func (v *viewer) Black(on bool) error {
@@ -353,6 +443,7 @@ func (v *viewer) End() error {
 	v.mu.Lock()
 	v.shown = false
 	v.state = proto.StatusOpen
+	v.media.Playing = false
 	v.mu.Unlock()
 	wr.WindowUnfullscreen(v.app.ctx)
 	v.app.emit("viewer:cmd", map[string]any{"cmd": "end"})
@@ -362,7 +453,10 @@ func (v *viewer) End() error {
 func (v *viewer) Close() error {
 	v.mu.Lock()
 	wasShown := v.shown
-	v.file, v.shown, v.state, v.slide, v.slides = "", false, proto.StatusIdle, 0, 0
+	v.file, v.kind, v.images = "", "", nil
+	v.shown, v.state, v.slide, v.slides = false, proto.StatusIdle, 0, 0
+	media.stop()
+	v.media = proto.Media{}
 	v.mu.Unlock()
 	if wasShown {
 		wr.WindowUnfullscreen(v.app.ctx)
@@ -374,7 +468,34 @@ func (v *viewer) Close() error {
 func (v *viewer) Status() pres.Status {
 	v.mu.Lock()
 	defer v.mu.Unlock()
-	return pres.Status{Slide: v.slide, Slides: v.slides, State: v.state}
+	st := pres.Status{Slide: v.slide, Slides: v.slides, State: v.state, Kind: v.kind}
+	if v.kind == proto.KindVideo {
+		st.Slide, st.Slides = 0, 0
+		m := v.media
+		st.Media = &m
+	}
+	return st
+}
+
+// ViewerMedia is the page reporting where the video is (at most once a
+// second while it plays, and at once on play, pause, seek and volume).
+func (a *App) ViewerMedia(pos, dur float64, playing bool, vol float64, muted bool) {
+	a.mu.Lock()
+	v, ag := a.viewer, a.agent
+	a.mu.Unlock()
+	if v == nil {
+		return
+	}
+	v.mu.Lock()
+	if v.kind != proto.KindVideo {
+		v.mu.Unlock()
+		return
+	}
+	v.media = proto.Media{Pos: pos, Dur: dur, Playing: playing, Vol: vol, Muted: muted, Full: true}
+	v.mu.Unlock()
+	if ag != nil {
+		ag.Changed()
+	}
 }
 
 // ViewerReport is called by the page after each change in the viewer.
@@ -393,8 +514,9 @@ func (a *App) ViewerReport(slide, slides int) {
 	}
 }
 
-// Preview asks the page to draw page n of the PDF small, for the
-// Controller's next-slide picture. A PDF has no speaker notes.
+// Preview asks the page to draw page n of the PDF, or picture n of a
+// folder show, small, for the Controller's next-slide picture. Neither has
+// speaker notes; a video has no slides to preview.
 func (v *viewer) Preview(n int) (proto.Preview, error) {
 	id := fmt.Sprintf("%d-%d", n, time.Now().UnixNano())
 	ch := make(chan []byte, 1)
@@ -402,6 +524,10 @@ func (v *viewer) Preview(n int) (proto.Preview, error) {
 	if v.file == "" {
 		v.mu.Unlock()
 		return proto.Preview{}, pres.Errf(proto.ErrBadRequest, "no presentation is open")
+	}
+	if v.kind == proto.KindVideo {
+		v.mu.Unlock()
+		return proto.Preview{}, pres.Errf(proto.ErrUnsupported, "a video has no slides")
 	}
 	if v.thumbs == nil {
 		v.thumbs = map[string]chan []byte{}

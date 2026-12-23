@@ -47,6 +47,17 @@ const (
 	CodePDFFont     = "PDF_FONT" // [font]
 	CodePDFFontsOK  = "PDF_FONTS_OK"
 	CodeUnreadable  = "UNREADABLE" // [reason]
+
+	// Pictures and videos the Agent shows itself (Proposal 17).
+	CodeImages      = "IMAGES"       // [count]
+	CodeImageBad    = "IMAGE_BAD"    // [names]
+	CodeImageHuge   = "IMAGE_HUGE"   // [names]
+	CodeMovieOK     = "MOVIE_OK"     // [codec]
+	CodeMovieSystem = "MOVIE_SYSTEM" // [extension]
+	CodeMovieHEVC   = "MOVIE_HEVC"
+	CodeMovieProRes = "MOVIE_PRORES"
+	CodeMovieCodec  = "MOVIE_CODEC" // [codec]
+	CodeMovieBig    = "MOVIE_BIG"   // [width x height]
 )
 
 // LargeMB is the size from which a file is worth a word: it loads slowly.
@@ -106,8 +117,11 @@ func Run(path, rel string, env Env) (proto.Check, error) {
 		return proto.Check{}, &Error{proto.ErrNotFound, "no such file"}
 	}
 	ext := strings.ToLower(filepath.Ext(path))
+	if st.IsDir() || proto.ImageExt[ext] {
+		return checkImages(path, rel, st.IsDir()), nil
+	}
 	if !proto.OpenableExt[ext] {
-		return proto.Check{}, &Error{proto.ErrFileType, "the check reads only .pptx .ppt .key .odp .pdf"}
+		return proto.Check{}, &Error{proto.ErrFileType, "the check reads presentations, PDF, pictures and videos"}
 	}
 	c := proto.Check{Path: rel, Kind: ext[1:]}
 	r := &report{}
@@ -129,6 +143,8 @@ func Run(path, rel string, env Env) (proto.Check, error) {
 		checkPDF(path, env, r)
 	case ".ppt":
 		r.add("format", proto.CheckInfo, CodeOldFormat, "")
+	case ".mp4", ".m4v", ".webm", ".mov", ".mkv", ".avi", ".wmv":
+		checkMovie(path, ext, env, r)
 	case ".key":
 		if env.goos() == "darwin" {
 			r.add("format", proto.CheckInfo, CodeKeynoteMac, "")

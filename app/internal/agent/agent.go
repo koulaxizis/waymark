@@ -174,7 +174,7 @@ func (a *Agent) runCheck(p *peer, c Link, m proto.Msg) *proto.Msg {
 	if err := json.Unmarshal(m.Args, &args); err != nil {
 		return fail(m, proto.ErrBadRequest, err.Error())
 	}
-	abs, err := a.store.Path(args.Path)
+	abs, err := a.store.OpenPath(args.Path) // a folder of pictures too
 	if err != nil {
 		return failErr(m, err)
 	}
@@ -875,7 +875,7 @@ func (a *Agent) handlePres(m proto.Msg) *proto.Msg {
 		var args proto.OpenArgs
 		json.Unmarshal(m.Args, &args)
 		var p string
-		if p, err = a.store.Path(args.Path); err != nil {
+		if p, err = a.store.OpenPath(args.Path); err != nil {
 			return failErr(m, err)
 		}
 		if err = a.pres.Open(p, args.App); err == nil {
@@ -904,6 +904,12 @@ func (a *Agent) handlePres(m proto.Msg) *proto.Msg {
 		err = a.pres.Black(args.On)
 	case proto.CmdPresEnd:
 		err = a.pres.End()
+	case proto.CmdPresMedia:
+		var args proto.MediaArgs
+		if err := json.Unmarshal(m.Args, &args); err != nil {
+			return fail(m, proto.ErrBadRequest, err.Error())
+		}
+		err = a.pres.Media(args)
 	case proto.CmdPresClose:
 		err = a.pres.Close()
 		a.store.SetOpen("")
@@ -937,7 +943,11 @@ func (a *Agent) State() proto.State {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	s := proto.State{Device: a.Name, Agent: a.Version, OS: runtime.GOOS, App: app,
-		Slide: st.Slide, Slides: st.Slides, Status: st.State, Folder: a.store.Root(), Peers: []proto.Peer{}}
+		Slide: st.Slide, Slides: st.Slides, Status: st.State, Kind: st.Kind, Media: st.Media,
+		Folder: a.store.Root(), Peers: []proto.Peer{}}
+	if file != "" && s.Kind == "" {
+		s.Kind = proto.KindSlides
+	}
 	if file != "" {
 		s.File = a.store.Rel(file)
 		s.FileSHA = a.fileSHA

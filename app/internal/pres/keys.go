@@ -19,6 +19,7 @@ const (
 	KeyB
 	KeyEsc
 	KeyF5
+	KeySpace
 )
 
 // keyDriver drives an application with keystrokes. It cannot read the slide

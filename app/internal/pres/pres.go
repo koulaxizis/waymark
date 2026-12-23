@@ -8,6 +8,7 @@ package pres
 
 import (
 	"errors"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -42,6 +43,8 @@ type Status struct {
 	Slide  int    // 0 = unknown
 	Slides int    // 0 = unknown
 	State  string // proto.StatusOpen, StatusShowing, StatusBlack
+	Kind   string // proto.KindSlides ("" too), KindImages, KindVideo
+	Media  *proto.Media
 }
 
 // Driver drives one open presentation.
@@ -68,12 +71,17 @@ type Opener struct {
 	Name string
 	// Exts this application opens.
 	Exts []string
+	// Dirs: it also opens a folder (its pictures, one by one).
+	Dirs bool
 	// Open returns a driver, or an error with APP_NOT_FOUND if the
 	// application is missing on this laptop.
 	Open func(path string) (Driver, error)
 }
 
 func (o Opener) handles(ext string) bool {
+	if ext == dirExt {
+		return o.Dirs
+	}
 	for _, e := range o.Exts {
 		if e == ext {
 			return true
@@ -113,9 +121,20 @@ func (m *Manager) Prepend(o Opener) {
 	m.mu.Unlock()
 }
 
+// dirExt stands for a folder where an extension is matched.
+const dirExt = "/"
+
+// extOf is the lower-case extension of path, or dirExt for a folder.
+func extOf(path string) string {
+	if st, err := os.Stat(path); err == nil && st.IsDir() {
+		return dirExt
+	}
+	return strings.ToLower(filepath.Ext(path))
+}
+
 // Apps lists the application names available for a file.
 func (m *Manager) Apps(path string) []string {
-	ext := strings.ToLower(filepath.Ext(path))
+	ext := extOf(path)
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	var out []string
@@ -130,9 +149,9 @@ func (m *Manager) Apps(path string) []string {
 // Open closes what is open and opens path with app ("" or "auto" tries each
 // application for the type in order).
 func (m *Manager) Open(path, app string) error {
-	ext := strings.ToLower(filepath.Ext(path))
-	if !proto.OpenableExt[ext] {
-		return Errf(proto.ErrFileType, "the Agent opens only .pptx .ppt .key .odp .pdf")
+	ext := extOf(path)
+	if ext != dirExt && !proto.OpenableExt[ext] {
+		return Errf(proto.ErrFileType, "the Agent opens presentations, PDF, pictures, videos and folders of pictures")
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -141,7 +160,11 @@ func (m *Manager) Open(path, app string) error {
 		m.cur, m.file = nil, ""
 	}
 	m.cache = nil
-	var last error = Errf(proto.ErrAppNotFound, "no application on this laptop opens "+ext)
+	what := ext
+	if ext == dirExt {
+		what = "a folder"
+	}
+	var last error = Errf(proto.ErrAppNotFound, "no application on this laptop opens "+what)
 	for _, o := range m.openers {
 		if !o.handles(ext) || (app != "" && app != "auto" && app != o.Name) {
 			continue
