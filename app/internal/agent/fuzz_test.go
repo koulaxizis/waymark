@@ -98,3 +98,75 @@ func FuzzHandle(f *testing.F) {
 		}
 	})
 }
+
+func newTestAgent(t *testing.T, ui UI, grab func(int) (image.Image, int, error)) (*Agent, *peer, *nullLink) {
+	t.Helper()
+	store, err := files.New(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := New("t", "test", store, pres.NewManager(), ui)
+	t.Cleanup(a.Close)
+	a.SetInjector(func() (remote.Injector, error) { return nullInj{}, nil })
+	a.SetGrab(grab)
+	a.AllowRemote(true)
+	link := &nullLink{}
+	p := &peer{info: proto.Peer{ID: "op", Name: "op", Role: proto.RoleOperator}, conn: link, stop: make(chan struct{})}
+	a.mu.Lock()
+	a.peers[p.info.ID] = p
+	a.mu.Unlock()
+	a.handle(p, link, proto.Msg{V: 1, T: proto.TCmd, Cmd: proto.CmdControlTake})
+	return a, p, link
+}
+
+// TestFrameFlood: a Controller that sends many picture requests at once
+// gets one picture made and BUSY for the rest (security review, finding 1).
+func TestFrameFlood(t *testing.T) {
+	release := make(chan struct{})
+	a, p, link := newTestAgent(t, quietUI{}, func(int) (image.Image, int, error) {
+		<-release
+		return image.NewRGBA(image.Rect(0, 0, 64, 64)), 1, nil
+	})
+	a.handle(p, link, proto.Msg{V: 1, T: proto.TCmd, ID: "a", Cmd: proto.CmdRemoteAsk})
+	for i := 0; i < 100 && a.State().Remote == nil; i++ {
+		time.Sleep(10 * time.Millisecond)
+	}
+	busy := 0
+	for i := 0; i < 500; i++ {
+		r := a.handle(p, link, proto.Msg{V: 1, T: proto.TCmd, ID: "f", Cmd: proto.CmdRemoteFrame, Args: []byte(`{}`)})
+		if r != nil && r.Code == proto.ErrBusy {
+			busy++
+		}
+	}
+	close(release)
+	if busy != 499 {
+		t.Fatalf("%d of 500 requests were refused, want 499", busy)
+	}
+	// Once the picture is sent, the next request is served again.
+	time.Sleep(100 * time.Millisecond)
+	if r := a.handle(p, link, proto.Msg{V: 1, T: proto.TCmd, ID: "g", Cmd: proto.CmdRemoteFrame, Args: []byte(`{}`)}); r != nil {
+		t.Fatalf("after the picture: %+v", r)
+	}
+}
+
+type noUI struct{ quietUI }
+
+func (noUI) AskRemote(string, proto.Role) string { return "" }
+
+// TestAskAgainWaits: after a No the same Controller cannot ask again at
+// once (security review, finding 2).
+func TestAskAgainWaits(t *testing.T) {
+	a, p, link := newTestAgent(t, noUI{}, nil)
+	a.handle(p, link, proto.Msg{V: 1, T: proto.TCmd, ID: "a", Cmd: proto.CmdRemoteAsk})
+	time.Sleep(50 * time.Millisecond)
+	r := a.handle(p, link, proto.Msg{V: 1, T: proto.TCmd, ID: "b", Cmd: proto.CmdRemoteAsk})
+	if r == nil || r.Code != proto.ErrDenied {
+		t.Fatalf("second ask right after a No: %+v", r)
+	}
+	a.mu.Lock()
+	a.refused[p.info.ID] = time.Now().Add(-AskAgain)
+	a.mu.Unlock()
+	if r := a.handle(p, link, proto.Msg{V: 1, T: proto.TCmd, ID: "c", Cmd: proto.CmdRemoteAsk}); r != nil {
+		t.Fatalf("ask after the wait: %+v", r)
+	}
+}

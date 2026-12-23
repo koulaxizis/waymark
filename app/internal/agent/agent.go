@@ -86,6 +86,8 @@ type Agent struct {
 	newInj   func() (remote.Injector, error)
 	session  *remote.Session
 	asking   bool
+	framing  map[string]bool      // a picture is being made for this peer
+	refused  map[string]time.Time // when the presenter last said no to this peer
 	frameAt  time.Time
 }
 
@@ -133,6 +135,7 @@ func New(name, version string, store *files.Store, pm *pres.Manager, ui UI) *Age
 	a := &Agent{Name: name, Version: version, store: store, pres: pm, ui: ui,
 		peers: map[string]*peer{}, lostAt: map[string]time.Time{}, wake: make(chan struct{}, 1),
 		drawing: make(chan struct{}, 4), checking: make(chan struct{}, 2), screenOn: true, shotAt: map[string]time.Time{},
+		framing: map[string]bool{}, refused: map[string]time.Time{},
 		newInj: remote.NewInjector}
 	go a.ticker()
 	return a

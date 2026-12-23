@@ -308,7 +308,18 @@ func TestBrowserController(t *testing.T) {
 	}
 	got := in.all()
 	t.Logf("input:\n%s", got)
-	for _, want := range []string{"button 0 true", "button 0 false", "text Hi 1!", "text Γειά σου", "key ControlLeft true", "key KeyC true", "key KeyC false", "key ControlLeft false", "button 2 true"} {
+	// Typed text arrives in one batch or one letter at a time, as the link
+	// allows: join it.
+	var typed strings.Builder
+	for _, l := range strings.Split(got, "\n") {
+		if t, ok := strings.CutPrefix(l, "text "); ok {
+			typed.WriteString(t)
+		}
+	}
+	if !strings.Contains(typed.String(), "Hi 1!") || !strings.Contains(typed.String(), "Γειά σου") {
+		t.Errorf("typed text: %q", typed.String())
+	}
+	for _, want := range []string{"button 0 true", "button 0 false", "key ControlLeft true", "key KeyC true", "key KeyC false", "key ControlLeft false", "button 2 true"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("the Agent never got %q", want)
 		}

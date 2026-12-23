@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/koulaxizis/waymark/app/internal/agent"
 	"github.com/koulaxizis/waymark/app/internal/proto"
 	"github.com/koulaxizis/waymark/app/internal/remote"
 )
@@ -112,12 +113,19 @@ func TestRemoteFullControl(t *testing.T) {
 	if err := ask(); codeOf(err) != proto.ErrDenied {
 		t.Fatalf("refused: %v", err)
 	}
-	if _, err := c.Call(id, proto.CmdRemoteFrame, proto.FrameArgs{}); codeOf(err) != proto.ErrNoGrant {
-		t.Fatalf("frame without a grant: %v", err)
-	}
+	// Asking again at once is refused too, without asking the presenter.
 	aui.mu.Lock()
 	aui.answer = proto.RemoteFull
 	aui.mu.Unlock()
+	if err := ask(); codeOf(err) != proto.ErrDenied {
+		t.Fatalf("ask right after a No: %v", err)
+	}
+	old := agent.AskAgain
+	agent.AskAgain = 0
+	defer func() { agent.AskAgain = old }()
+	if _, err := c.Call(id, proto.CmdRemoteFrame, proto.FrameArgs{}); codeOf(err) != proto.ErrNoGrant {
+		t.Fatalf("frame without a grant: %v", err)
+	}
 	raw, err := c.Call(id, proto.CmdRemoteAsk, nil)
 	var r proto.Remote
 	json.Unmarshal(raw, &r)

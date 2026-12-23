@@ -27,6 +27,10 @@ type RemoteUI interface {
 // FrameGap is the least time between two live pictures: 25 a second.
 const FrameGap = 40 * time.Millisecond
 
+// AskAgain is how long a Controller waits after a No (or no answer) before
+// it may ask again, so the presenter is not asked over and over.
+var AskAgain = 15 * time.Second
+
 // SetGrab sets how the Agent takes the live picture of full control.
 func (a *Agent) SetGrab(f func(display int) (image.Image, int, error)) {
 	a.mu.Lock()
@@ -126,6 +130,12 @@ func (a *Agent) remoteAsk(p *peer, c Link, m proto.Msg) *proto.Msg {
 	case asking:
 		return fail(m, proto.ErrBusy, "the presenter is answering another request")
 	}
+	a.mu.Lock()
+	last, said := a.refused[p.info.ID]
+	a.mu.Unlock()
+	if said && time.Since(last) < AskAgain {
+		return fail(m, proto.ErrDenied, "the presenter said no a moment ago; wait before asking again")
+	}
 	if cur != nil {
 		a.EndRemote(proto.RemoteEndTaken)
 	}
@@ -142,6 +152,9 @@ func (a *Agent) remoteAsk(p *peer, c Link, m proto.Msg) *proto.Msg {
 		mode := ru.AskRemote(p.info.Name, p.info.Role)
 		if mode != proto.RemoteFull && mode != proto.RemoteView {
 			a.ui.Log("full control for %s refused", p.info.Name)
+			a.mu.Lock()
+			a.refused[p.info.ID] = time.Now()
+			a.mu.Unlock()
 			c.Send(fail(m, proto.ErrDenied, "the presenter said no"))
 			return
 		}
@@ -207,6 +220,15 @@ func (a *Agent) remoteFrame(p *peer, c Link, m proto.Msg) *proto.Msg {
 	if grab == nil {
 		return fail(m, proto.ErrUnsupported, "this Agent cannot show its screen")
 	}
+	// One picture at a time for each Controller: more requests wait for
+	// nothing and are told to come back, so a flood cannot pile up work.
+	a.mu.Lock()
+	if a.framing[p.info.ID] {
+		a.mu.Unlock()
+		return fail(m, proto.ErrBusy, "the last picture is still being made")
+	}
+	a.framing[p.info.ID] = true
+	a.mu.Unlock()
 	a.mu.Lock()
 	seen, watched := a.shotAt[p.info.ID]
 	a.shotAt[p.info.ID] = time.Now()
@@ -215,6 +237,11 @@ func (a *Agent) remoteFrame(p *peer, c Link, m proto.Msg) *proto.Msg {
 		a.changed()
 	}
 	go func() {
+		defer func() {
+			a.mu.Lock()
+			delete(a.framing, p.info.ID)
+			a.mu.Unlock()
+		}()
 		a.shooting.Lock()
 		defer a.shooting.Unlock()
 		a.mu.Lock()

@@ -67,6 +67,14 @@ type bannerUI interface {
 	hotkey(on bool, fire func()) error
 }
 
+// noticeLabelStyle is the Windows STATIC style of the notice's text:
+// centred, cut with an ellipsis, and SS_NOPREFIX so an "&" in a
+// Controller's name shows as itself and cannot hide part of the name.
+const (
+	ssNoPrefix       = 0x0080
+	noticeLabelStyle = 0x0200 | 0x4000 | ssNoPrefix // SS_CENTERIMAGE | SS_ENDELLIPSIS | SS_NOPREFIX
+)
+
 var errNoBanner = errors.New("no notice window on this system")
 
 // bannerAsk shows the question with a countdown and calls done once.

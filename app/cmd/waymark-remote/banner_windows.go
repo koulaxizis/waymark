@@ -130,7 +130,7 @@ func (b *winBanner) loop(ready chan<- error) {
 		ready <- errors.New("cannot create the notice window")
 		return
 	}
-	b.label, _, _ = pCreateWindowExW.Call(0, utf16("STATIC"), 0, wsChild|wsVisible|ssCenterImage|ssEndEllipsis,
+	b.label, _, _ = pCreateWindowExW.Call(0, utf16("STATIC"), 0, wsChild|wsVisible|noticeLabelStyle,
 		0, 0, 10, 10, b.hwnd, idLabel, 0, 0)
 	for i := range b.buttons {
 		b.buttons[i], _, _ = pCreateWindowExW.Call(0, utf16("BUTTON"), 0, wsChild, 0, 0, 10, 10, b.hwnd, uintptr(idButton+i), 0, 0)
