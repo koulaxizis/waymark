@@ -11,6 +11,15 @@ name: Waymark Remote release
 on:
   push:
     tags: ["v*"]
+  # A release drafted on github.com (Releases → Draft a new release, with a
+  # new v… tag) also builds: the files are added to that release.
+  release:
+    types: [published]
+
+# The tag push and the release event can both start a run: they take turns.
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -142,4 +151,10 @@ jobs:
           NOTES="$(awk -v v="## ${GITHUB_REF_NAME#v}" '$0 ~ "^## " {p = index($0, v) == 1} p' app/CHANGELOG.md)"
           NOTES="${NOTES:-See app/CHANGELOG.md}"$'\n\n'"First start of these unsigned builds (SmartScreen, Gatekeeper, AppImage, Android): https://github.com/${GITHUB_REPOSITORY}/blob/${GITHUB_REF_NAME}/app/FIRST-START.md"
           if ! ls dist/*macos* >/dev/null 2>&1; then NOTES="$NOTES"$'\n\n'"The macOS build is not in this release yet (no GitHub macOS runner was free that day)."; fi
-          gh release create "$GITHUB_REF_NAME" dist/* $PRE --title "Waymark Remote ${GITHUB_REF_NAME#v}" --notes "$NOTES"
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            # Made on github.com: add the files and the notes to it.
+            gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+            gh release edit "$GITHUB_REF_NAME" $PRE --title "Waymark Remote ${GITHUB_REF_NAME#v}" --notes "$NOTES"
+          else
+            gh release create "$GITHUB_REF_NAME" dist/* $PRE --title "Waymark Remote ${GITHUB_REF_NAME#v}" --notes "$NOTES"
+          fi
