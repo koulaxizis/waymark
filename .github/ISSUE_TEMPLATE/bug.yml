@@ -1,0 +1,58 @@
+name: Κάτι δεν δούλεψε / Something did not work
+description: Waymark Remote (beta). Πείτε τι έγινε. / Tell us what happened.
+labels: ["bug", "beta"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Ευχαριστούμε που δοκιμάζετε το Waymark. Μη γράφετε ονόματα αρχείων, διευθύνσεις, κωδικούς ζεύξης ή κλειδιά.
+        Thank you for trying Waymark. Please leave out file names, addresses, pairing codes and keys.
+  - type: input
+    id: version
+    attributes:
+      label: Έκδοση / Version
+      description: Ρυθμίσεις → πάνω δεξιά. / Settings, top right.
+      placeholder: 0.2.3-beta.1
+    validations:
+      required: true
+  - type: dropdown
+    id: role
+    attributes:
+      label: Πού συνέβη / Where it happened
+      options:
+        - Agent (υπολογιστής παρουσίασης / presentation computer)
+        - Controller (εφαρμογή / app)
+        - Κινητό ή browser / Phone or browser (/remote/)
+        - Agent Lite (/remote/lite/)
+        - Εφαρμογή Android / Android app
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Σύστημα / System
+      placeholder: Windows 10 Pro, Android 14 (Xiaomi), macOS 15…
+  - type: dropdown
+    id: network
+    attributes:
+      label: Σύνδεση / Connection
+      multiple: true
+      options:
+        - Καλώδιο / Cable
+        - Wi-Fi
+        - Relay (internet)
+        - Bluetooth
+        - Δεν ξέρω / Not sure
+  - type: textarea
+    id: what
+    attributes:
+      label: Τι κάνατε και τι έγινε / What you did and what happened
+      placeholder: "1. … 2. … Περίμενα… αλλά… / I expected… but…"
+    validations:
+      required: true
+  - type: textarea
+    id: diag
+    attributes:
+      label: Διαγνωστικά (προαιρετικά) / Diagnostics (optional)
+      description: Ρυθμίσεις → Διαγνωστικά → Αντιγραφή κειμένου. Δεν περιέχει ονόματα ή κλειδιά. / Settings → Diagnostics → Copy text. It holds no names or keys.
+      render: text

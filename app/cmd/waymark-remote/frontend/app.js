@@ -439,11 +439,13 @@ function fmtSize(n) {
 function fileRow(e, actions) {
   const depth = e.path.split("/").length - 1;
   const name = e.path.split("/").pop();
-  const openable = OPENABLE.test(name);
+  // Agent Lite (a browser) shows PDFs only.
+  const lite = agentById(selected)?.state?.os === "browser";
+  const openable = lite ? /\.pdf$/i.test(name) : OPENABLE.test(name);
   const acts = !actions ? "" : `<td class="act">
       ${!e.dir && openable ? `<button class="btn ghost small" data-act="open" title="${esc(T("openPres"))}">${esc(T("openPres"))}</button>` : ""}
-      ${e.dir ? `<button class="btn ghost small" data-act="open" title="${esc(T("openShow"))}">${esc(T("openShow"))}</button>` : ""}
-      ${e.dir || openable ? `<button class="btn ghost small" data-act="check" title="${esc(T("checkTitle"))}">${esc(T("checkBtn"))}</button>` : ""}
+      ${e.dir && !lite ? `<button class="btn ghost small" data-act="open" title="${esc(T("openShow"))}">${esc(T("openShow"))}</button>` : ""}
+      ${(e.dir && !lite) || openable ? `<button class="btn ghost small" data-act="check" title="${esc(T("checkTitle"))}">${esc(T("checkBtn"))}</button>` : ""}
       <button class="btn ghost small" data-act="get" title="${esc(T("download"))}">↓</button>
       <button class="btn ghost small" data-act="ren" title="${esc(T("rename"))}">✎</button>
       <button class="btn ghost small" data-act="del" title="${esc(T("delete"))}">🗑</button></td>`;

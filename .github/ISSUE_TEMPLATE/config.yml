@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Κενό ασφαλείας / Security issue
+    url: https://github.com/koulaxizis/waymark/security/advisories/new
+    about: Ιδιωτική αναφορά, όχι δημόσιο issue. / Report privately, not as a public issue.

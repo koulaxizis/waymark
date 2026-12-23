@@ -2,6 +2,20 @@
 
 All notable changes to Waymark Remote. Versions follow `MAJOR.MINOR.PATCH`.
 
+## 0.2.3-beta.1
+
+First public beta of Waymark Remote. It lets a speaker's computer (the Agent) be run from another computer, a phone or a browser (the Controller) on the same network: open the presentation, move the slides, black the screen, keep time, send and receive files, see the screen and check a presentation before the talk. It runs without installation, has no accounts or tracking, and keeps presentations inside the local network. The only requests outside it are the update check on GitHub (it asks first) and a relay, if you set up your own.
+
+What it can show: PowerPoint and LibreOffice Impress files (with the program on the Agent), PDF in its own viewer, folders of pictures, and videos (MP4 and WebM with full controls; other kinds in the computer's own player).
+
+How to start: download the file for your system below, read the first-start notes (the builds are not signed yet), start it on the presentation computer as "Agent" and on the second computer as "Controller", and pair them with the code shown. A phone opens waymarked.site/remote/ or the Android app and pairs with the QR code.
+
+Tested on real devices: Windows 10 Pro (local account, administrator and standard user), a Xiaomi Android phone (QR pairing, slides, files), LibreOffice Impress, PDF, pictures and video in the show window. Tested only in virtual machines or not yet: two physical computers, unplugging the cable during a show, a Microsoft account, PowerPoint, macOS (experimental), Linux on real hardware, Bluetooth, Agent Lite, pausing the computer's own video player.
+
+Something not working, or an idea? Open an issue on GitHub (there are short forms) and paste Settings → Diagnostics → Copy text; it holds no names, addresses or keys.
+
+Every change since 0.1 is listed in app/CHANGELOG.md.
+
 ## 0.2.3 (unreleased)
 
 Pictures and videos (Proposal 17; Chris's choice of 2026-12-22, before the first public beta). After the real phone test a speaker asked: what if someone brings a folder of pictures, or has to play a video?
