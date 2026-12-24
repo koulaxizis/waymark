@@ -28,7 +28,7 @@ import (
 // app shows its return code, the Agent takes it, both show the same
 // confirmation number, and Next moves the slide. The page in the app's
 // WebView is reached over Chrome's DevTools protocol, which a debug APK
-// opens. Needs adb with one emulator and Playwright:
+// opens. Needs adb with one emulator, and Node 22 or later:
 //
 //	go test -tags browser,emulator -run TestAndroidApp ./e2e
 func TestAndroidApp(t *testing.T) {
@@ -58,6 +58,7 @@ func TestAndroidApp(t *testing.T) {
 	}
 
 	// The QR link, as the camera or a tap on the link would hand it over.
+	adb(t, "shell", "pm", "grant", "site.waymarked.app", "android.permission.CAMERA")
 	adb(t, "logcat", "-c")
 	adb(t, "shell", "am", "start", "-W", "-a", "android.intent.action.VIEW",
 		"-n", "site.waymarked.app/.MainActivity", "-d", "'"+inv.URL+"'")

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Smoke tests of the Android app in an emulator, for .github/workflows/smoke.yml.
 #   D1  the debug APK installs, starts, stays up 20 s without a crash, and
-#       its page draws (the WebView shows "Waymark").
+#       its page shows the setup screen (checked over the WebView's DevTools).
 #   D2  the app connects to a real Agent on this computer and moves a slide
 #       (e2e TestAndroidApp).
 # Usage: android-smoke.sh <apk> <output folder>   (run from app/)
@@ -14,28 +14,35 @@ row() { echo "| $1 | $2 |" >>"$out/summary.md"; echo "$1: $2"; }
 printf '## Android smoke tests\n\n| Check | Result |\n| --- | --- |\n' >"$out/summary.md"
 
 adb install -r "$apk" || { row "D1 APK starts" "FAIL: install"; exit 1; }
+# The page asks for the camera once to learn the phone's real address (as on
+# a phone after "Allow"); the emulator's virtual camera stands in.
+adb shell pm grant site.waymarked.app android.permission.CAMERA
 adb logcat -c
 adb shell am start -W -n site.waymarked.app/.MainActivity
 sleep 20
 pid=$(adb shell pidof site.waymarked.app | tr -d '\r')
 adb exec-out screencap -p >"$out/D1-start.png"
 adb logcat -d >"$out/D1-logcat.txt"
-adb shell uiautomator dump /sdcard/wm-ui.xml >/dev/null 2>&1 && adb pull /sdcard/wm-ui.xml "$out/D1-ui.xml" >/dev/null 2>&1
+# The page itself, through the WebView's DevTools socket (debug APK).
+page=""
+if [ -n "$pid" ] && adb forward tcp:9335 "localabstract:webview_devtools_remote_$pid" >/dev/null; then
+  page=$(timeout 60 node e2e/android.mjs http://127.0.0.1:9335 --check 2>&1 | tail -1)
+  adb forward --remove tcp:9335
+fi
+echo "page: $page"
 if [ -z "$pid" ]; then
   row "D1 APK starts" "FAIL: the app is not running after 20 s"; res=1
 elif adb logcat -d -b crash | grep -q site.waymarked.app; then
   row "D1 APK starts" "FAIL: crash in the log"; res=1
-elif ! grep -q 'Waymark' "$out/D1-ui.xml" 2>/dev/null; then
-  row "D1 APK starts" "FAIL: the page did not draw (no Waymark on screen)"; res=1
+elif ! echo "$page" | grep -q '"Title"'; then
+  row "D1 APK starts" "FAIL: the setup screen of the page did not appear"; res=1
 else
-  row "D1 APK starts" "ok: running after 20 s, page on screen, no crash"
+  row "D1 APK starts" "ok: running after 20 s, setup screen shown, no crash"
 fi
 # What the log needs when something above failed: no artifact is needed to see it.
 if [ $res -ne 0 ]; then
   echo "--- WebView provider"; adb shell dumpsys webviewupdate | grep -iE "current webview package" | head -2
-  echo "--- texts on screen"; grep -o 'text="[^"]*"' "$out/D1-ui.xml" 2>/dev/null | grep -v 'text=""' | head -30
   echo "--- the app's own log"; [ -n "$pid" ] && adb logcat -d --pid="$pid" | tail -80
-  echo "--- screen, small JPEG in base64"; convert "$out/D1-start.png" -resize 270x -quality 60 jpg:- 2>/dev/null | base64 -w0; echo
 fi
 adb shell am force-stop site.waymarked.app
 

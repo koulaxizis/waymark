@@ -1,58 +1,105 @@
-// Drives remote/ inside the Android app's WebView for android_test.go, over
-// the DevTools protocol of a debug APK.
-// Args: <DevTools URL> <file for the return code>
-import { createRequire } from "module";
+// Drives remote/ inside the Android app's WebView for android_test.go and
+// scripts/android-smoke.sh, over the DevTools protocol a debug APK opens.
+// Plain CDP (Node's own fetch and WebSocket): Playwright cannot attach to a
+// WebView over CDP.
+// Args: <DevTools URL> <file for the return code>   pair, connect, Next
+//       <DevTools URL> --check                      the page is there
 import { writeFileSync } from "fs";
-const require = createRequire(import.meta.url);
-const { chromium } = require("playwright");
 
-const [cdp, codeFile] = process.argv.slice(2);
+const [base, codeFile] = process.argv.slice(2);
 const log = (...a) => console.log(...a);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-let browser;
-for (let i = 0; i < 30 && !browser; i++) {
+let target;
+for (let i = 0; i < 60 && !target; i++) {
   try {
-    browser = await chromium.connectOverCDP(cdp, { timeout: 10000 });
-  } catch (e) {
-    if (i === 29) throw e;
-    await new Promise((r) => setTimeout(r, 1000));
-  }
+    const list = await (await fetch(base + "/json/list")).json();
+    target = list.find((t) => t.type === "page" && t.url.includes(process.env.WM_PAGE_MATCH || "appassets.androidplatform.net/remote/"));
+  } catch {}
+  if (!target) await sleep(500);
 }
-let page;
-for (let i = 0; i < 60 && !page; i++) {
-  for (const c of browser.contexts()) {
-    for (const p of c.pages()) if (p.url().includes("appassets.androidplatform.net/remote/")) page = p;
+if (!target) throw new Error("no Waymark page in the WebView");
+
+const ws = new WebSocket(target.webSocketDebuggerUrl);
+await new Promise((ok, bad) => {
+  ws.onopen = ok;
+  ws.onerror = () => bad(new Error("DevTools WebSocket failed"));
+});
+let seq = 0;
+const waiting = new Map();
+ws.onmessage = (m) => {
+  const msg = JSON.parse(m.data);
+  if (msg.id && waiting.has(msg.id)) {
+    waiting.get(msg.id)(msg);
+    waiting.delete(msg.id);
+  } else if (msg.method === "Runtime.consoleAPICalled") {
+    log("console:", msg.params.args.map((a) => a.value ?? a.description ?? "").join(" "));
+  } else if (msg.method === "Runtime.exceptionThrown") {
+    log("pageerror:", msg.params.exceptionDetails?.exception?.description || msg.params.exceptionDetails?.text);
   }
-  if (!page) await new Promise((r) => setTimeout(r, 500));
-}
-if (!page) throw new Error("no Waymark page in the WebView");
-page.on("console", (m) => log("console:", m.text()));
-page.on("pageerror", (e) => log("pageerror:", e.message));
-const ua = await page.evaluate(() => navigator.userAgent);
+};
+const send = (method, params = {}) =>
+  new Promise((ok) => {
+    const id = ++seq;
+    waiting.set(id, ok);
+    ws.send(JSON.stringify({ id, method, params }));
+  });
+const js = async (expr) => {
+  const r = await send("Runtime.evaluate", { expression: expr, returnByValue: true, awaitPromise: true });
+  if (r.result?.exceptionDetails) throw new Error(`${expr}: ${r.result.exceptionDetails.exception?.description || r.result.exceptionDetails.text}`);
+  return r.result?.result?.value;
+};
+const waitFor = async (expr, ms, what) => {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    if (await js(expr)) return;
+    await sleep(200);
+  }
+  throw new Error(`timed out after ${ms} ms: ${what || expr}`);
+};
+const q = (sel) => `document.querySelector(${JSON.stringify(sel)})`;
+const visible = (sel) => `(() => { const e = ${q(sel)}; return !!e && !e.closest("[hidden]") && e.getClientRects().length > 0; })()`;
+const click = async (sel) => {
+  await waitFor(visible(sel), 15000, "visible " + sel);
+  await js(`${q(sel)}.click()`);
+};
+const fill = (sel, v) =>
+  js(`(() => { const e = ${q(sel)}; e.value = ${JSON.stringify(v)}; e.dispatchEvent(new Event("input", { bubbles: true })); e.dispatchEvent(new Event("change", { bubbles: true })); })()`);
+const text = (sel) => js(`(${q(sel)}?.textContent || "").trim()`);
+
+await send("Runtime.enable");
+const ua = await js("navigator.userAgent");
 log("ua", ua);
-await page.waitForSelector("#nameInput", { timeout: 30000 });
-await page.fill("#nameInput", "Emulator");
-await page.click("#btnSetup");
-await page.waitForFunction(() => /^[0-9A-Z]{4}-[0-9A-Z]{4}-[0-9A-Z]{4}$/.test(document.getElementById("retCode").textContent), null, { timeout: 30000 });
-const code = await page.textContent("#retCode");
-if (page.url().includes("WM1.")) throw new Error("token left in the address bar");
+await waitFor(visible("#nameInput"), 30000, "the setup screen");
+
+if (codeFile === "--check") {
+  const title = await js("document.title");
+  log(JSON.stringify({ Title: title, UA: ua }));
+  process.exit(0);
+}
+
+await fill("#nameInput", "Emulator");
+await click("#btnSetup");
+await waitFor(`/^[0-9A-Z]{4}-[0-9A-Z]{4}-[0-9A-Z]{4}$/.test(${q("#retCode")}?.textContent || "")`, 30000, "the return code");
+const code = await text("#retCode");
+if ((await js("location.href")).includes("WM1.")) throw new Error("token left in the address bar");
 writeFileSync(codeFile, code);
 log("code", code);
-await page.waitForTimeout(500);
-await page.click("#btnConnect");
-await page.waitForSelector("#sLive:not([hidden])", { timeout: 60000 });
-const sas = (await page.textContent("#sasNum")).trim();
+await sleep(500);
+await click("#btnConnect");
+await waitFor(visible("#sLive"), 60000, "connected (live screen)");
+const sas = await text("#sasNum");
 log("sas", sas);
-await page.click("#btnTake");
-await page.waitForSelector("#btnRelease:not([hidden])", { timeout: 15000 });
-await page.click("#tabFiles");
-await page.waitForSelector('tr[data-path="talk.pdf"]', { timeout: 15000 });
-await page.click('tr[data-path="talk.pdf"] [data-act=open]');
-await page.waitForSelector("#panePres:not([hidden])", { timeout: 15000 });
-await page.click("#bStart");
-await page.waitForFunction(() => document.getElementById("cSlide").textContent === "1 / 5", null, { timeout: 15000 });
-await page.click("#bNext");
-await page.waitForFunction(() => document.getElementById("cSlide").textContent === "2 / 5", null, { timeout: 15000 });
-const slide = await page.textContent("#cSlide");
+await click("#btnTake");
+await waitFor(visible("#btnRelease"), 15000, "the control key");
+await click("#tabFiles");
+await waitFor(`!!${q('tr[data-path="talk.pdf"]')}`, 15000, "talk.pdf in the list");
+await click('tr[data-path="talk.pdf"] [data-act=open]');
+await waitFor(visible("#panePres"), 15000, "the presentation pane");
+await click("#bStart");
+await waitFor(`${q("#cSlide")}?.textContent === "1 / 5"`, 15000, "slide 1 / 5");
+await click("#bNext");
+await waitFor(`${q("#cSlide")}?.textContent === "2 / 5"`, 15000, "slide 2 / 5");
+const slide = await text("#cSlide");
 log(JSON.stringify({ SAS: sas, Slide: slide, UA: ua }));
 process.exit(0);
