@@ -1,0 +1,83 @@
+# Dependabot version updates for Waymark (Σ19, approved by Chris 2026-12-24).
+#
+# Dependabot opens pull requests; it never merges. Claude never merges them
+# either: Chris merges (small fixes under the standing small-fix permission).
+# What Dependabot does not cover stays in the weekly repo-health routine:
+# the Go toolchain line in app/go.mod, the vendored pdf.js and jsQR copies,
+# the govulncheck digest (repo-digest.yml) and the project board feed.
+#
+# The two release workflows are left out on purpose: any change to the
+# release workflow waits for Chris's yes and is never a small fix.
+
+version: 2
+updates:
+  - package-ecosystem: "gomod"
+    directory: "/app"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "Europe/Athens"
+    cooldown:
+      semver-major-days: 30
+      semver-minor-days: 7
+      semver-patch-days: 3
+    groups:
+      go-minor-patch:
+        update-types: ["minor", "patch"]
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "deps(go)"
+
+  - package-ecosystem: "npm"
+    directory: "/app/relay-worker"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "Europe/Athens"
+    cooldown:
+      semver-major-days: 30
+      semver-minor-days: 7
+      semver-patch-days: 3
+    groups:
+      relay-minor-patch:
+        update-types: ["minor", "patch"]
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: "deps(relay)"
+
+  - package-ecosystem: "gradle"
+    directory: "/app/android"
+    schedule:
+      interval: "monthly"
+      time: "06:00"
+      timezone: "Europe/Athens"
+    cooldown:
+      semver-major-days: 30
+      semver-minor-days: 7
+      semver-patch-days: 3
+    groups:
+      android-minor-patch:
+        update-types: ["minor", "patch"]
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: "deps(android)"
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    exclude-paths:
+      - ".github/workflows/release-oneclick.yml"
+      - ".github/workflows/remote-release.yml"
+    schedule:
+      interval: "monthly"
+      time: "06:00"
+      timezone: "Europe/Athens"
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: "deps(actions)"
