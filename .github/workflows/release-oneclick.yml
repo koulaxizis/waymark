@@ -12,7 +12,8 @@ name: Waymark Remote one-click release
 #    no answer within 30 days, publishes nothing.
 # 4. After the Approve: the tag and the GitHub Release (a pre-release when
 #    the number has a suffix such as -beta.1), the site's download links,
-#    and the APK pin in koulaxizis/oros (Koulaxizis Apps / F-Droid).
+#    and a pull request that moves the APK pin in koulaxizis/oros
+#    (Koulaxizis Apps / F-Droid); it waits in that repository's queue.
 #
 # Pull requests that touch this file, remote-release.yml or app/RELEASE run
 # a dry run: the checks and the builds, never the publish job. A manual run
@@ -133,7 +134,7 @@ jobs:
     needs: [prepare, build]
     if: ${{ !cancelled() && needs.prepare.outputs.publish == 'true' && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     # Chris's Approve: the "release" environment (Settings → Environments)
     # has koulaxizis as its required reviewer and allows only main.
     environment:
@@ -187,24 +188,18 @@ jobs:
             sleep 5
           done
           echo "::warning::Could not push the site links; update them by hand"
-
-  android-pin:
-    # The APK for Koulaxizis Apps / F-Droid is built in koulaxizis/oros from
-    # the commit pinned in .github/waymark.env. Covered by the same Approve
-    # (decision 2026-12-24): a pull request there moves the pin and is merged
-    # when its checks pass. Needs the secret OROS_PIN_TOKEN, a fine-grained
-    # token that Chris made for koulaxizis/oros only (Contents and Pull
-    # requests: read and write); without it the job says so and stops.
-    needs: [prepare, publish]
-    if: ${{ !cancelled() && needs.publish.result == 'success' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    env:
-      V: ${{ needs.prepare.outputs.version }}
-      GH_TOKEN: ${{ secrets.OROS_PIN_TOKEN }}
-    steps:
-      - name: Move the pin in koulaxizis/oros
+      - name: Move the APK pin in koulaxizis/oros
+        # The APK for Koulaxizis Apps / F-Droid is built in koulaxizis/oros
+        # from the commit pinned in .github/waymark.env. Covered by the same
+        # Approve: a pull request there moves the pin and waits in that
+        # repository's own queue. It runs in this job so that the token is a
+        # secret of the "release" environment (main only, after the
+        # Approve): OROS_PIN_TOKEN, a fine-grained token Chris made for
+        # koulaxizis/oros only. Without it this step only warns.
+        env:
+          GH_TOKEN: ${{ secrets.OROS_PIN_TOKEN }}
         run: |
+          cd "$RUNNER_TEMP"
           if [ -z "$GH_TOKEN" ]; then
             echo "::warning::No OROS_PIN_TOKEN secret: the APK pin in koulaxizis/oros was not moved"; exit 0
           fi
@@ -236,14 +231,7 @@ jobs:
           git push origin "$br"
           url="$(gh pr create --repo koulaxizis/oros --base main --head "$br" \
             --title "Waymark app $V" \
-            --body "Moves the Waymark APK pin to koulaxizis/waymark@$GITHUB_SHA ($V), released at https://github.com/koulaxizis/waymark/releases/tag/v$V. Opened by the Waymark one-click release after Chris's Approve; merged when the checks pass.")"
+            --body "Moves the Waymark APK pin to koulaxizis/waymark@$GITHUB_SHA ($V), released at https://github.com/koulaxizis/waymark/releases/tag/v$V. Opened by the Waymark one-click release after Chris's Approve. It waits in the normal queue of this repository.")"
           echo "$url"
-          # Wait for the checks to appear, then for them to pass.
-          for i in $(seq 1 30); do
-            [ -n "$(gh pr checks "$url" --json name --jq '.[].name' 2>/dev/null)" ] && break
-            sleep 10
-          done
-          gh pr checks "$url" --watch --fail-fast --interval 30
-          gh pr merge "$url" --squash --delete-branch
           echo "### APK pin" >> "$GITHUB_STEP_SUMMARY"
-          echo "Merged $url" >> "$GITHUB_STEP_SUMMARY"
+          echo "Opened $url (waits in the koulaxizis/oros queue)" >> "$GITHUB_STEP_SUMMARY"
