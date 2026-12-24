@@ -105,7 +105,9 @@ func TestAndroidApp(t *testing.T) {
 	if code == "" {
 		cmd.Process.Kill()
 		cmd.Wait()
-		t.Logf("DevTools sockets:\n%s", adbOut(t, "shell", "grep", "devtools", "/proc/net/unix"))
+		socks, _ := exec.Command("adb", "shell", "grep", "devtools", "/proc/net/unix").CombinedOutput()
+		pid, _ := exec.Command("adb", "shell", "pidof", "site.waymarked.app").Output()
+		t.Logf("DevTools sockets (app pid %s):\n%s", strings.TrimSpace(string(pid)), socks)
 		if r, err := http.Get("http://127.0.0.1:9333/json/version"); err == nil {
 			b, _ := io.ReadAll(r.Body)
 			r.Body.Close()

@@ -31,9 +31,12 @@ else
   row "D1 APK starts" "ok: running after 20 s, page on screen, no crash"
 fi
 # What the log needs when something above failed: no artifact is needed to see it.
-echo "--- WebView provider"; adb shell dumpsys webviewupdate | grep -iE "current webview|valid package" | head -5
-echo "--- texts on screen"; grep -o 'text="[^"]*"' "$out/D1-ui.xml" 2>/dev/null | grep -v 'text=""' | head -30
-echo "--- app and WebView log"; grep -E "chromium|cr_|WebView|AndroidRuntime|waymarked|Console" "$out/D1-logcat.txt" | tail -60
+if [ $res -ne 0 ]; then
+  echo "--- WebView provider"; adb shell dumpsys webviewupdate | grep -iE "current webview package" | head -2
+  echo "--- texts on screen"; grep -o 'text="[^"]*"' "$out/D1-ui.xml" 2>/dev/null | grep -v 'text=""' | head -30
+  echo "--- the app's own log"; [ -n "$pid" ] && adb logcat -d --pid="$pid" | tail -80
+  echo "--- screen, small JPEG in base64"; convert "$out/D1-start.png" -resize 270x -quality 60 jpg:- 2>/dev/null | base64 -w0; echo
+fi
 adb shell am force-stop site.waymarked.app
 
 if WM_ANDROID_OUT="$out" go test -tags browser,emulator -count=1 -run '^TestAndroidApp$' -v ./e2e 2>&1 | tee "$out/D2-test.txt"; then

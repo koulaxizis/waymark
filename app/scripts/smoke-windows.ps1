@@ -183,3 +183,4 @@ $table = "| Check | Result |`n| --- | --- |`n" + (($results.GetEnumerator() | Fo
 Write-Output $table
 if ($env:GITHUB_STEP_SUMMARY) { "## Windows smoke tests`n`n$table`n" | Add-Content $env:GITHUB_STEP_SUMMARY }
 if ($failed) { exit 1 }
+exit 0
