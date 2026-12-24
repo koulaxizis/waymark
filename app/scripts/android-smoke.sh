@@ -26,7 +26,8 @@ adb logcat -d >"$out/D1-logcat.txt"
 # The page itself, through the WebView's DevTools socket (debug APK).
 page=""
 if [ -n "$pid" ] && adb forward tcp:9335 "localabstract:webview_devtools_remote_$pid" >/dev/null; then
-  page=$(timeout 60 node e2e/android.mjs http://127.0.0.1:9335 --check 2>&1 | tail -1)
+  timeout 60 node e2e/android.mjs http://127.0.0.1:9335 --check >"$out/D1-page.txt" 2>&1
+  page=$(tail -1 "$out/D1-page.txt")
   adb forward --remove tcp:9335
 fi
 echo "page: $page"
@@ -42,6 +43,7 @@ fi
 # What the log needs when something above failed: no artifact is needed to see it.
 if [ $res -ne 0 ]; then
   echo "--- WebView provider"; adb shell dumpsys webviewupdate | grep -iE "current webview package" | head -2
+  echo "--- the page check"; grep -v '^console:' "$out/D1-page.txt" | tail -20
   echo "--- the app's own log"; [ -n "$pid" ] && adb logcat -d --pid="$pid" | tail -80
 fi
 adb shell am force-stop site.waymarked.app
