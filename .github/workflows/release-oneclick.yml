@@ -1,0 +1,249 @@
+name: Waymark Remote one-click release
+
+# A release that needs only Chris's Approve on GitHub (phone or browser), no
+# PC. Design: Proposal 20 in the design Doc (approved 2026-12-24).
+#
+# 1. A pull request "Release vX.Y.Z" writes X.Y.Z into app/RELEASE and adds
+#    a "## X.Y.Z" section to app/CHANGELOG.md. Merging it publishes nothing.
+# 2. On main, this workflow checks the number and builds every package with
+#    the jobs of remote-release.yml.
+# 3. The publish job waits in the "release" environment, whose required
+#    reviewer is koulaxizis. His Approve is the yes to publish; Reject, or
+#    no answer within 30 days, publishes nothing.
+# 4. After the Approve: the tag and the GitHub Release (a pre-release when
+#    the number has a suffix such as -beta.1), the site's download links,
+#    and the APK pin in koulaxizis/oros (Koulaxizis Apps / F-Droid).
+#
+# Pull requests that touch this file, remote-release.yml or app/RELEASE run
+# a dry run: the checks and the builds, never the publish job. A manual run
+# (Actions → Run workflow) is a dry run unless "dry_run" is unticked.
+# Pushing a tag from a PC (remote-release.yml) still works as a fallback.
+
+on:
+  push:
+    branches: [main]
+    paths: ["app/RELEASE"]
+  pull_request:
+    paths:
+      - "app/RELEASE"
+      - ".github/workflows/release-oneclick.yml"
+      - ".github/workflows/remote-release.yml"
+      - "app/scripts/publish-release.sh"
+      - "tools/update_release_links.py"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Build only, publish nothing"
+        type: boolean
+        default: true
+
+# Real releases queue one after another; a dry run of a pull request never
+# waits behind a release that waits for its Approve.
+concurrency:
+  group: release-oneclick-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+      tag: ${{ steps.check.outputs.tag }}
+      release: ${{ steps.check.outputs.release }}
+      publish: ${{ steps.check.outputs.publish }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      - name: Check the version number
+        id: check
+        env:
+          EVENT: ${{ github.event_name }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          V="$(grep -v '^[[:space:]]*#' app/RELEASE | tr -d '[:space:]')"
+          echo "Version in app/RELEASE: $V"
+          if ! echo "$V" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z]+(\.[0-9A-Za-z]+)*)?$'; then
+            echo "::error::app/RELEASE must hold one version such as 0.3.1 or 0.4.0-beta.1, not '$V'"; exit 1
+          fi
+          T="v$V"
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          echo "tag=$T" >> "$GITHUB_OUTPUT"
+          if git rev-parse -q --verify "refs/tags/$T" >/dev/null; then
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            if [ "$EVENT" = push ]; then
+              # Already published (app/RELEASE was only touched): nothing to do.
+              echo "::notice::$T exists already: nothing to release"
+              echo "release=false" >> "$GITHUB_OUTPUT"; exit 0
+            fi
+            # A dry run of the released version still builds, to test this file.
+            echo "::notice::$T exists already: dry run of the build only"
+            echo "release=true" >> "$GITHUB_OUTPUT"
+            echo "Dry run of the published $T: builds only." >> "$GITHUB_STEP_SUMMARY"; exit 0
+          fi
+          if ! grep -Eq "^## ${V//./\\.}( |\$)" app/CHANGELOG.md; then
+            echo "::error::app/CHANGELOG.md has no '## $V' section for the release notes"; exit 1
+          fi
+          if grep -E "^## ${V//./\\.}( |\$)" app/CHANGELOG.md | grep -qi unreleased; then
+            echo "::error::The '## $V' heading in app/CHANGELOG.md still says unreleased"; exit 1
+          fi
+          # Higher than every tag so far; in sort -V a ~ sorts before the
+          # bare number, so 0.3.0~beta.2 < 0.3.0 as in semantic versioning.
+          LAST="$(git tag -l 'v[0-9]*' | sed 's/^v//' | tr - '~' | sort -V | tail -n1 | tr '~' -)"
+          if [ -n "$LAST" ]; then
+            TOP="$(printf '%s\n%s\n' "$(echo "$LAST" | tr - '~')" "$(echo "$V" | tr - '~')" | sort -V | tail -n1 | tr '~' -)"
+            if [ "$TOP" != "$V" ]; then
+              echo "::error::$V is not higher than the latest tag v$LAST"; exit 1
+            fi
+          fi
+          echo "release=true" >> "$GITHUB_OUTPUT"
+          P=false
+          if [ "$EVENT" = push ] || { [ "$EVENT" = workflow_dispatch ] && [ "$DRY_RUN" = false ]; }; then
+            [ "$GITHUB_REF" = refs/heads/main ] && P=true
+          fi
+          echo "publish=$P" >> "$GITHUB_OUTPUT"
+          {
+            echo "### Waymark Remote $V"
+            echo
+            echo "Previous tag: v${LAST:-none}. Commit: $GITHUB_SHA."
+            if [ "$P" = true ]; then
+              echo "Builds now; the publish job then waits for the Approve in the \"release\" environment."
+            else
+              echo "Dry run: builds only, publishes nothing."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  build:
+    needs: prepare
+    if: needs.prepare.outputs.release == 'true'
+    uses: ./.github/workflows/remote-release.yml
+    with:
+      tag: ${{ needs.prepare.outputs.tag }}
+    secrets: inherit
+    permissions:
+      # remote-release.yml's own publish job asks for write; it is skipped
+      # when called from here, and the build jobs keep read only.
+      contents: write
+
+  publish:
+    needs: [prepare, build]
+    if: ${{ !cancelled() && needs.prepare.outputs.publish == 'true' && needs.build.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Chris's Approve: the "release" environment (Settings → Environments)
+    # has koulaxizis as its required reviewer and allows only main.
+    environment:
+      name: release
+      url: ${{ github.server_url }}/${{ github.repository }}/releases/tag/${{ needs.prepare.outputs.tag }}
+    permissions:
+      contents: write
+      actions: read
+    env:
+      TAG: ${{ needs.prepare.outputs.tag }}
+      V: ${{ needs.prepare.outputs.version }}
+    steps:
+      - name: Check that Chris approved this run
+        # If the "release" environment were missing or lost its reviewer,
+        # GitHub would run this job without asking: refuse instead.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          reviewers="$(gh api "repos/$GITHUB_REPOSITORY/environments/release" \
+            --jq '[.protection_rules[]? | select(.type == "required_reviewers") | .reviewers[]?.reviewer.login] | join(" ")')"
+          echo "Required reviewers: ${reviewers:-none}"
+          case " $reviewers " in *" koulaxizis "*) ;; *)
+            echo "::error::The release environment has no required reviewer koulaxizis: nothing is published"; exit 1 ;;
+          esac
+          approved="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/approvals" \
+            --jq '[.[] | select(.state == "approved" and any(.environments[]; .name == "release")) | .user.login] | join(" ")')"
+          echo "Approved by: ${approved:-nobody}"
+          case " $approved " in *" koulaxizis "*) ;; *)
+            echo "::error::No Approve from koulaxizis on this run: nothing is published"; exit 1 ;;
+          esac
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with: { path: dist, merge-multiple: true }
+      - name: Tag and publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: app/scripts/publish-release.sh "$TAG" "$GITHUB_SHA" dist
+      - name: Point the site's download links at it
+        run: |
+          python3 -I tools/update_release_links.py "$V" dist index.html el/index.html
+          if git diff --quiet -- index.html el/index.html; then echo "No change."; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html el/index.html
+          git commit -m "Site: download links for Waymark Remote $V"
+          # main may have moved while the release waited for the Approve.
+          for i in 1 2 3; do
+            git pull --rebase origin main && git push origin HEAD:main && exit 0
+            sleep 5
+          done
+          echo "::warning::Could not push the site links; update them by hand"
+
+  android-pin:
+    # The APK for Koulaxizis Apps / F-Droid is built in koulaxizis/oros from
+    # the commit pinned in .github/waymark.env. Covered by the same Approve
+    # (decision 2026-12-24): a pull request there moves the pin and is merged
+    # when its checks pass. Needs the secret OROS_PIN_TOKEN, a fine-grained
+    # token that Chris made for koulaxizis/oros only (Contents and Pull
+    # requests: read and write); without it the job says so and stops.
+    needs: [prepare, publish]
+    if: ${{ !cancelled() && needs.publish.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      V: ${{ needs.prepare.outputs.version }}
+      GH_TOKEN: ${{ secrets.OROS_PIN_TOKEN }}
+    steps:
+      - name: Move the pin in koulaxizis/oros
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::warning::No OROS_PIN_TOKEN secret: the APK pin in koulaxizis/oros was not moved"; exit 0
+          fi
+          git clone --depth 1 "https://x-access-token:${GH_TOKEN}@github.com/koulaxizis/oros.git" oros
+          cd oros
+          f=.github/waymark.env
+          [ -f "$f" ] || { echo "::error::$f is missing in koulaxizis/oros"; exit 1; }
+          old_version="$(sed -n 's/^version=//p' "$f")"
+          old_build="$(sed -n 's/^build=//p' "$f")"
+          if [ "$old_version" = "$V" ] && grep -q "^commit=$GITHUB_SHA\$" "$f"; then
+            echo "Pin already at $V (a re-run): nothing to do."; exit 0
+          fi
+          # versionCode = (major*1e4 + minor*1e2 + patch)*100 + build, so a
+          # second beta or the stable after betas of the same X.Y.Z needs a
+          # higher build number to reach the phones.
+          if [ -n "$old_build" ]; then
+            if [ "${old_version%%-*}" = "${V%%-*}" ]; then build=$((old_build + 1)); else build=0; fi
+            sed -i "s/^build=.*/build=$build/" "$f"
+          else
+            echo "::warning::$f has no build= line; the versionCode may not rise for a second release of ${V%%-*}"
+          fi
+          sed -i "s/^commit=.*/commit=$GITHUB_SHA/; s/^version=.*/version=$V/" "$f"
+          if git diff --quiet; then echo "Pin already at $V."; exit 0; fi
+          br="waymark-pin-$V"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$br"
+          git commit -am "Waymark app $V"
+          git push origin "$br"
+          url="$(gh pr create --repo koulaxizis/oros --base main --head "$br" \
+            --title "Waymark app $V" \
+            --body "Moves the Waymark APK pin to koulaxizis/waymark@$GITHUB_SHA ($V), released at https://github.com/koulaxizis/waymark/releases/tag/v$V. Opened by the Waymark one-click release after Chris's Approve; merged when the checks pass.")"
+          echo "$url"
+          # Wait for the checks to appear, then for them to pass.
+          for i in $(seq 1 30); do
+            [ -n "$(gh pr checks "$url" --json name --jq '.[].name' 2>/dev/null)" ] && break
+            sleep 10
+          done
+          gh pr checks "$url" --watch --fail-fast --interval 30
+          gh pr merge "$url" --squash --delete-branch
+          echo "### APK pin" >> "$GITHUB_STEP_SUMMARY"
+          echo "Merged $url" >> "$GITHUB_STEP_SUMMARY"
