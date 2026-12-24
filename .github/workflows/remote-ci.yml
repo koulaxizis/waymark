@@ -160,6 +160,9 @@ jobs:
           # Wails 2.10 uses UTType on macOS but does not link its framework.
           [ "$RUNNER_OS" = macOS ] && export CGO_LDFLAGS="-framework UniformTypeIdentifiers"
           go test -tags $TAGS -count=1 ./cmd/waymark-remote
+          # The IOBluetooth link (0.3c) builds and links; with no permission
+          # text in a test binary it reports no Bluetooth and the test skips.
+          [ "$RUNNER_OS" = macOS ] && go vet ./internal/btlink && go test -count=1 -v ./internal/btlink
           scripts/package.sh $([ "$RUNNER_OS" = Linux ] && echo linux || echo macos) 0.0.0-ci
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:

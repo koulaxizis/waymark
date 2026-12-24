@@ -74,6 +74,7 @@ macos)
 	<key>NSHighResolutionCapable</key><true/>
 	<key>NSAppleEventsUsageDescription</key><string>Waymark Remote sends the slide keys to Keynote, PowerPoint or LibreOffice when the operator asks.</string>
 	<key>NSLocalNetworkUsageDescription</key><string>Waymark Remote connects the operator and the presenter laptop on this network.</string>
+	<key>NSBluetoothAlwaysUsageDescription</key><string>Waymark Remote can link the operator and the presenter laptop over Bluetooth when no network reaches them.</string>
 </dict>
 </plist>
 EOF

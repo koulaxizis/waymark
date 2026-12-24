@@ -1,6 +1,7 @@
 // Package btlink is a Bluetooth link between two computers (Proposal 14,
-// point 2): an RFCOMM stream socket, the serial-port channel every Windows
-// and Linux Bluetooth stack has, with no driver and no admin rights. The
+// point 2): an RFCOMM stream socket, the serial-port channel every Windows,
+// Linux and macOS Bluetooth stack has, with no driver and no admin rights
+// (on macOS through IOBluetooth since 0.3, untested on a real Mac). The
 // computers must have been paired once from the system's Bluetooth
 // settings. The pairing's encrypted channel runs on top unchanged.
 //
@@ -19,7 +20,8 @@ import (
 )
 
 // ErrUnsupported is returned where there is no Bluetooth adapter or no
-// RFCOMM support (macOS for now).
+// RFCOMM support, or (macOS) when Bluetooth is off or the build may not
+// use it.
 var ErrUnsupported = errors.New("no Bluetooth link on this computer")
 
 // Network is the net.Addr network of a Bluetooth link.
