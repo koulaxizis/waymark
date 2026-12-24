@@ -51,8 +51,18 @@ func (a *Agent) progPath() string {
 	return filepath.Join(a.store.Root(), files.InternalDir, progFile)
 }
 
+// progMaxFile bounds the programme file read at start: anyone can copy
+// files into the folder.
+const progMaxFile = 4 << 20
+
+// ProgEvery is how often one Controller may write the programme.
+const ProgEvery = time.Second
+
 // loadProg reads the programme kept in the folder, if any.
 func (a *Agent) loadProg() {
+	if fi, err := os.Stat(a.progPath()); err != nil || fi.Size() > progMaxFile {
+		return
+	}
 	b, err := os.ReadFile(a.progPath())
 	if err != nil {
 		return
@@ -423,6 +433,13 @@ func (a *Agent) progSet(p *peer, m proto.Msg) *proto.Msg {
 	if err := json.Unmarshal(m.Args, &args); err != nil {
 		return fail(m, proto.ErrBadRequest, err.Error())
 	}
+	a.mu.Lock()
+	if time.Since(p.progAt) < ProgEvery {
+		a.mu.Unlock()
+		return fail(m, proto.ErrBusy, "the programme was just saved; try again in a moment")
+	}
+	p.progAt = time.Now()
+	a.mu.Unlock()
 	items, good := cleanProg(args.Items)
 	if !good {
 		return fail(m, proto.ErrBadRequest, "a programme has at most 300 talks; times are HH:MM, minutes 0 to 600, text up to 200 characters")

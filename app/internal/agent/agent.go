@@ -137,6 +137,7 @@ type peer struct {
 	path    pair.Path     // the network conn runs over (flow A)
 	lastSeq uint64
 	msgAt   []time.Time // when this Controller sent its last messages (Β6)
+	progAt  time.Time   // when it last wrote the programme (11)
 	stop    chan struct{}
 }
 

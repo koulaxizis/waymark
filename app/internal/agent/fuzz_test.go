@@ -77,6 +77,10 @@ func FuzzHandle(f *testing.F) {
 	f.Add(proto.CmdRemoteInput, []byte(`{"events":[{"k":"text","text":"Γειά"}]}`), uint8(2), uint64(5))
 	f.Add(proto.CmdRemoteFrame, []byte(`{"width":-1,"base":7,"display":99}`), uint8(1), uint64(0))
 	f.Add(proto.CmdFileOffer, []byte(`{"path":"../../x","size":-1}`), uint8(0), uint64(0))
+	f.Add(proto.CmdMsgSend, []byte(`{"text":"Ο ομιλητής ήρθε"}`), uint8(0), uint64(0))
+	f.Add(proto.CmdProgSet, []byte(`{"items":[{"time":"09:00","speaker":"A","file":"a.pdf","minutes":5}]}`), uint8(0), uint64(0))
+	f.Add(proto.CmdPresSpeaker, []byte(`{"index":0}`), uint8(1), uint64(9))
+	f.Add(proto.CmdPresPointer, []byte(`{"x":0.5,"y":2,"on":true}`), uint8(2), uint64(10))
 	f.Fuzz(func(t *testing.T, cmd string, args []byte, role uint8, seq uint64) {
 		r := roles[int(role)%len(roles)]
 		p := &peer{info: proto.Peer{ID: "p" + string(r), Name: "fuzz", Role: r}, conn: link, stop: make(chan struct{})}

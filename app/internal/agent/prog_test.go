@@ -15,6 +15,9 @@ import (
 
 func progCall(t *testing.T, a *Agent, p *peer, cmd string, args any) *proto.Msg {
 	t.Helper()
+	a.mu.Lock()
+	p.progAt = time.Time{} // the test writes faster than ProgEvery
+	a.mu.Unlock()
 	b, _ := json.Marshal(args)
 	return a.handle(p, p.conn, proto.Msg{V: 1, T: proto.TCmd, ID: "p", Seq: uint64(time.Now().UnixNano()), Cmd: cmd, Args: b})
 }
@@ -132,6 +135,28 @@ func TestProgramme(t *testing.T) {
 	got = rowsOf(t, progCall(t, a, sec, proto.CmdProgSet, proto.ProgArgs{Items: items[:1]}))
 	if got.Current != -1 || a.State().Speaker != nil {
 		t.Fatalf("talk now after the edit: %+v", got)
+	}
+}
+
+// TestProgWriteLimit: one Controller cannot write the programme over and
+// over; a big file in the folder is not read at start.
+func TestProgWriteLimit(t *testing.T) {
+	a, op, _ := newTestAgent(t, quietUI{}, nil)
+	args, _ := json.Marshal(proto.ProgArgs{Items: []proto.ProgItem{{Speaker: "A"}}})
+	m := proto.Msg{V: 1, T: proto.TCmd, ID: "p", Cmd: proto.CmdProgSet, Args: args}
+	if r := a.handle(op, op.conn, m); r == nil || r.T != proto.TOK {
+		t.Fatalf("first: %+v", r)
+	}
+	if r := a.handle(op, op.conn, m); r == nil || r.Code != proto.ErrBusy {
+		t.Fatalf("second at once: %+v", r)
+	}
+	big := make([]byte, progMaxFile+1)
+	os.WriteFile(a.progPath(), big, 0o600)
+	store, _ := files.New(a.store.Root())
+	b := New("t2", "test", store, pres.NewManager(), quietUI{})
+	defer b.Close()
+	if p := b.progRows(); len(p.Items) != 0 {
+		t.Fatalf("a %d-byte programme was read", len(big))
 	}
 }
 
