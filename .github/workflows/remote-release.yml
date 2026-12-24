@@ -15,14 +15,26 @@ on:
   # new v… tag) also builds: the files are added to that release.
   release:
     types: [published]
+  # The one-click release (release-oneclick.yml) calls this file to build
+  # the same packages; it publishes them itself after Chris's Approve.
+  workflow_call:
+    inputs:
+      tag:
+        description: "The tag to build, such as v0.3.1"
+        type: string
+        required: true
 
 # The tag push and the release event can both start a run: they take turns.
 concurrency:
-  group: release-${{ github.ref_name }}
+  group: release-${{ inputs.tag || github.ref_name }}
   cancel-in-progress: false
 
 permissions:
   contents: read
+
+env:
+  # The tag that was pushed, or the one the one-click release passes in.
+  TAG: ${{ inputs.tag || github.ref_name }}
 
 jobs:
   windows:
@@ -40,7 +52,7 @@ jobs:
       - run: go test ./internal/...
       - name: Build
         run: |
-          V="${GITHUB_REF_NAME#v}"
+          V="${TAG#v}"
           mkdir -p dist
           GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -tags desktop,production \
             -ldflags "-s -w -H windowsgui -X main.Version=${V}" -o dist/WaymarkRemote-${V}-windows-x64.exe ./cmd/waymark-remote
@@ -78,7 +90,7 @@ jobs:
       # The checkout belongs to another user inside the container; Go's VCS
       # stamp needs git to trust it.
       - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
-      - run: scripts/package.sh linux "${GITHUB_REF_NAME#v}"
+      - run: scripts/package.sh linux "${TAG#v}"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with: { name: linux, path: app/dist/* }
 
@@ -99,7 +111,7 @@ jobs:
         with:
           go-version-file: app/go.mod
           cache-dependency-path: app/go.sum
-      - run: scripts/package.sh macos "${GITHUB_REF_NAME#v}"
+      - run: scripts/package.sh macos "${TAG#v}"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with: { name: macos, path: app/dist/* }
 
@@ -121,7 +133,7 @@ jobs:
         run: |
           mkdir -p dist
           if [ -z "$KEYSTORE_B64" ]; then echo "::warning::No signing secrets: the release has no APK"; exit 0; fi
-          V="${GITHUB_REF_NAME#v}"
+          V="${TAG#v}"
           echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/waymark.jks"
           cd app/android
           WAYMARK_VERSION="$V" WAYMARK_KEYSTORE="$RUNNER_TEMP/waymark.jks" ./gradlew --no-daemon assembleRelease
@@ -132,8 +144,9 @@ jobs:
 
   publish:
     needs: [windows, linux, macos, android]
-    # Windows, Linux and Android must build; macOS may be missing.
-    if: ${{ !cancelled() && needs.windows.result == 'success' && needs.linux.result == 'success' && needs.android.result == 'success' }}
+    # Windows, Linux and Android must build; macOS may be missing. When the
+    # one-click release calls this file, it publishes on its own instead.
+    if: ${{ !cancelled() && inputs.tag == '' && needs.windows.result == 'success' && needs.linux.result == 'success' && needs.android.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -144,17 +157,4 @@ jobs:
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          cd dist && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt && cd ..
-          PRE=""
-          case "$GITHUB_REF_NAME" in *-*) PRE="--prerelease" ;; esac
-          NOTES="$(awk -v v="## ${GITHUB_REF_NAME#v}" '$0 ~ "^## " {p = index($0, v) == 1} p' app/CHANGELOG.md)"
-          NOTES="${NOTES:-See app/CHANGELOG.md}"$'\n\n'"First start of these unsigned builds (SmartScreen, Gatekeeper, AppImage, Android): https://github.com/${GITHUB_REPOSITORY}/blob/${GITHUB_REF_NAME}/app/FIRST-START.md"
-          if ! ls dist/*macos* >/dev/null 2>&1; then NOTES="$NOTES"$'\n\n'"The macOS build is not in this release yet (no GitHub macOS runner was free that day)."; fi
-          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            # Made on github.com: add the files and the notes to it.
-            gh release upload "$GITHUB_REF_NAME" dist/* --clobber
-            gh release edit "$GITHUB_REF_NAME" $PRE --title "Waymark Remote ${GITHUB_REF_NAME#v}" --notes "$NOTES"
-          else
-            gh release create "$GITHUB_REF_NAME" dist/* $PRE --title "Waymark Remote ${GITHUB_REF_NAME#v}" --notes "$NOTES"
-          fi
+        run: app/scripts/publish-release.sh "$TAG" "$GITHUB_SHA" dist

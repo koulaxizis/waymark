@@ -1,0 +1,4 @@
+# The version the one-click release publishes (release-oneclick.yml).
+# A pull request "Release vX.Y.Z" changes this line and adds "## X.Y.Z" to
+# CHANGELOG.md; after its merge, the release waits for Chris's Approve.
+0.3.0-beta.2
