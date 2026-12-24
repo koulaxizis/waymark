@@ -9,6 +9,7 @@ import (
 	"errors"
 	"image"
 	"io"
+	"os"
 	"runtime"
 	"sort"
 	"sync"
@@ -89,6 +90,14 @@ type Agent struct {
 	framing  map[string]bool      // a picture is being made for this peer
 	refused  map[string]time.Time // when the presenter last said no to this peer
 	frameAt  time.Time
+
+	// The programme and the automatic check (0.3b, prog.go).
+	prog   progState
+	checks map[string]checkMark
+	queued map[string]bool
+	checkQ chan string
+	quit   chan struct{}
+	once   sync.Once
 }
 
 // WatchWindow is how long a Controller counts as watching after its last
@@ -137,8 +146,12 @@ func New(name, version string, store *files.Store, pm *pres.Manager, ui UI) *Age
 		peers: map[string]*peer{}, lostAt: map[string]time.Time{}, wake: make(chan struct{}, 1),
 		drawing: make(chan struct{}, 4), checking: make(chan struct{}, 2), screenOn: true, shotAt: map[string]time.Time{},
 		framing: map[string]bool{}, refused: map[string]time.Time{},
-		newInj: remote.NewInjector}
+		newInj: remote.NewInjector,
+		prog:   progState{current: -1}, checks: map[string]checkMark{}, queued: map[string]bool{},
+		checkQ: make(chan string, 256), quit: make(chan struct{})}
+	a.loadProg()
 	go a.ticker()
+	go a.checkWorker()
 	return a
 }
 
@@ -230,6 +243,9 @@ func (a *Agent) runCheck(p *peer, c Link, m proto.Msg) *proto.Msg {
 			return
 		}
 		res.Fixed = fixed
+		if fi, err := os.Stat(target); err == nil && !fi.IsDir() {
+			a.remember(a.store.Rel(target), fi, res)
+		}
 		c.Send(ok(m, res))
 	}()
 	return nil
@@ -750,6 +766,7 @@ func (a *Agent) handle(p *peer, c Link, m proto.Msg) *proto.Msg {
 		if err != nil {
 			return failErr(m, err)
 		}
+		a.markEntries(l)
 		return ok(m, l)
 	case proto.CmdFileOffer:
 		var args proto.OfferArgs
@@ -782,8 +799,16 @@ func (a *Agent) handle(p *peer, c Link, m proto.Msg) *proto.Msg {
 		ev := proto.Event{Kind: "file.new", Path: final, By: &p.info}
 		a.ui.Event(ev)
 		a.broadcast(proto.Msg{V: proto.Version, T: proto.TEvent, Data: mustJSON(ev)})
-		a.changed() // a newer version of the open file shows at once (Β4)
+		a.changed()         // a newer version of the open file shows at once (Β4)
+		a.queueCheck(final) // and it is checked at once (12)
+		a.mu.Lock()
+		a.prog.readyAt = time.Time{}
+		a.mu.Unlock()
 		return ok(m, proto.PathArgs{Path: final})
+	case proto.CmdProgGet:
+		return ok(m, a.progRows())
+	case proto.CmdProgSet:
+		return a.progSet(p, m)
 	case proto.CmdMsgSend:
 		return a.message(p, m)
 	case proto.CmdFileGet:
@@ -815,7 +840,7 @@ func (a *Agent) handle(p *peer, c Link, m proto.Msg) *proto.Msg {
 		a.ui.Log("%s sent %s to the Recycle Bin", p.info.Name, args.Path)
 		return ok(m, nil)
 	}
-	return a.handlePres(m)
+	return a.handlePres(p, m)
 }
 
 func known(cmd string) bool {
@@ -899,7 +924,7 @@ func (a *Agent) download(c Link, m proto.Msg, args proto.GetArgs) *proto.Msg {
 	return nil
 }
 
-func (a *Agent) handlePres(m proto.Msg) *proto.Msg {
+func (a *Agent) handlePres(p *peer, m proto.Msg) *proto.Msg {
 	var err error
 	switch m.Cmd {
 	case proto.CmdPresOpen:
@@ -950,6 +975,8 @@ func (a *Agent) handlePres(m proto.Msg) *proto.Msg {
 			// No new state for a pointer move: answer at once.
 			return ok(m, nil)
 		}
+	case proto.CmdPresSpeaker:
+		err = a.speakerGo(p, m)
 	case proto.CmdPresClose:
 		err = a.pres.Close()
 		a.store.SetOpen("")
@@ -980,6 +1007,7 @@ func (a *Agent) hashOpen(rel string) {
 // State is the current report.
 func (a *Agent) State() proto.State {
 	file, app, st := a.pres.Current()
+	ready := a.readySummary()
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	s := proto.State{Device: a.Name, Agent: a.Version, OS: runtime.GOOS, App: app,
@@ -1013,6 +1041,7 @@ func (a *Agent) State() proto.State {
 		s.Holder = &hi
 	}
 	s.RemoteOK = a.remoteOn
+	s.Ready, s.Speaker = ready, a.speakerNow()
 	if r := a.session; r != nil {
 		if rp := a.peers[r.PeerID]; rp != nil {
 			s.Remote = r.Remote(rp.info)
@@ -1148,6 +1177,7 @@ func (a *Agent) Close() {
 	a.mu.Lock()
 	a.closed = true
 	a.mu.Unlock()
+	a.once.Do(func() { close(a.quit) })
 	a.changed()
 }
 

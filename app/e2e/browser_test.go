@@ -200,7 +200,9 @@ func TestBrowserController(t *testing.T) {
 	os.WriteFile(filepath.Join(dir, "big.bin"), big, 0o644)
 	var drv *fakeDriver
 	pm := pres.NewManager(pres.Opener{Name: "viewer", Exts: []string{".pdf"}, Open: func(string) (pres.Driver, error) {
-		drv = &fakeDriver{state: proto.StatusOpen, slide: 1}
+		if drv == nil { // the programme opens talk.pdf again: keep where it is
+			drv = &fakeDriver{state: proto.StatusOpen, slide: 1}
+		}
 		return drv, nil
 	}})
 	u := &ui{t: t}
@@ -279,6 +281,7 @@ func TestBrowserController(t *testing.T) {
 		SAS, Slide, Resumed, Relayed, DownloadSHA string
 		Notes, RelayNotes, Timer, Screen, Check   string
 		Bluetooth, Live, LiveEnd, Msg             string
+		Ready, Speaker, TimerMin                  string
 	}
 	lines := strings.Split(strings.TrimSpace(stdout.String()), "\n")
 	if err := json.Unmarshal([]byte(lines[len(lines)-1]), &res); err != nil {
@@ -316,6 +319,12 @@ func TestBrowserController(t *testing.T) {
 	}
 	if res.LiveEnd == "" {
 		t.Errorf("full control did not end on the page")
+	}
+	if res.Ready != "ok,missing" && res.Ready != "warn,missing" {
+		t.Errorf("readiness: %q", res.Ready)
+	}
+	if !strings.Contains(res.Speaker, "Μαρία Π.") || !strings.Contains(res.Speaker, "Άνοιγμα; καλωσόρισμα") || res.TimerMin != "15" {
+		t.Errorf("next speaker: %q, timer %q", res.Speaker, res.TimerMin)
 	}
 	if res.Msg != "Ο επόμενος ομιλητής είναι έτοιμος" {
 		t.Errorf("message: %q", res.Msg)

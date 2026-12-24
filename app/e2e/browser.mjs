@@ -89,6 +89,23 @@ try {
   await page.waitForFunction(() => /έτοιμος/.test(document.querySelector("#msgList li.mine")?.textContent || ""), null, { timeout: 10000 });
   const msg = (await page.textContent("#msgList li.mine .text")).trim();
   await page.click("#msgBox summary");
+  // The programme (11) with how ready each file is (Β5); the PDF that is
+  // already there is checked by itself (12); Next speaker sets the timer.
+  await page.click("#tabProg");
+  await page.click("#progEdit");
+  await page.fill("#progText", 'Ώρα;Ομιλητής;Θέμα;Αρχείο;Λεπτά\n09:00;Μαρία Π.;"Άνοιγμα; καλωσόρισμα";talk.pdf;15\n9.20;Γιώργος Κ.;;missing.pptx;20\n');
+  await page.click("#progSave");
+  await page.waitForFunction(() => {
+    const r = [...document.querySelectorAll("#progRows [data-ready]")].map((e) => e.dataset.ready);
+    return r.length === 2 && r[0] !== "checking";
+  }, null, { timeout: 20000 });
+  const ready = await page.evaluate(() => [...document.querySelectorAll("#progRows [data-ready]")].map((e) => e.dataset.ready).join(","));
+  await shot("5d-programme");
+  await page.click("#progNext");
+  await page.waitForFunction(() => document.querySelector("#progRows tr.now") && document.getElementById("tMin").value === "15", null, { timeout: 10000 });
+  const speaker = (await page.textContent("#progNow")).trim();
+  const timerMin = await page.inputValue("#tMin");
+  await page.click("#tabPres");
   await shot("5-pres");
   // The Agent's screen, as snapshots (0.2).
   await page.click("#tabScreen");
@@ -201,7 +218,7 @@ try {
     bt = await page.textContent("#cSlide");
     await shot("8-bluetooth");
   }
-  log(JSON.stringify({ SAS: sas, Slide: slide, Resumed: resumed, Relayed: relayed, Notes: notes, RelayNotes: relayNotes, Timer: timer, Screen: screen, Check: check, Bluetooth: bt, Live: live, LiveEnd: liveEnd, Msg: msg }));
+  log(JSON.stringify({ SAS: sas, Slide: slide, Resumed: resumed, Relayed: relayed, Notes: notes, RelayNotes: relayNotes, Timer: timer, Screen: screen, Check: check, Bluetooth: bt, Live: live, LiveEnd: liveEnd, Msg: msg, Ready: ready, Speaker: speaker, TimerMin: timerMin }));
 } finally {
   await browser.close();
 }

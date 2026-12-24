@@ -507,3 +507,231 @@ function drawMessages() {
   const l = $("msgList");
   l.scrollTop = l.scrollHeight;
 }
+
+// ---- Automatic check mark on a file (12, 0.3b) ----
+
+const CHK = { ok: ["ok", "✓"], warn: ["wait", "⚠"], bad: ["err", "✕"] };
+
+// checkTag is a small status for a file row: icon and word, never colour alone.
+export function checkTag(e) {
+  const c = !e.dir && CHK[e.check];
+  return c ? ` <span class="rd chk-tag rd-${c[0]}" title="${escH(T("checkTitle"))}"><span aria-hidden="true">${c[1]}</span> ${escH(T("lv_" + e.check))}</span>` : "";
+}
+
+// ---- Event programme and readiness (11, Β5, 0.3b) ----
+//
+// The programme lives on the Agent; this page shows it with how ready each
+// talk's file is, lets the secretariat paste or import it as CSV, and lets
+// the holder move to the next speaker, which opens the file and sets the
+// talk timer to that talk's minutes.
+
+let progCall = null, progErr = (r) => r.code;
+let prog = { items: [], current: -1, rev: 0 };
+let progRole = "", progHolder = false, progEditing = false, speakerSeen = null;
+
+const READY = {
+  ok: ["ok", "✓", "rd_ok"], warn: ["wait", "⚠", "rd_warn"], bad: ["err", "✕", "rd_bad"],
+  checking: ["wait", "…", "rd_checking"], missing: ["off", "○", "rd_missing"], nofile: ["off", "—", "rd_nofile"],
+};
+
+export function initProg(call, errText) {
+  progCall = call;
+  if (errText) progErr = errText;
+  $("progNext").onclick = () => goSpeaker(prog.current + 1);
+  $("progEdit").onclick = () => editProg(true);
+  $("progCancel").onclick = () => editProg(false);
+  $("progSave").onclick = saveProg;
+  $("progCsv").onclick = () => $("progCsvFile").click();
+  $("progCsvFile").onchange = async () => {
+    const f = $("progCsvFile").files[0];
+    $("progCsvFile").value = "";
+    if (!f) return;
+    if (f.size > 256 << 10) { progMsg(T("progTooBig")); return; }
+    const text = await f.text();
+    editProg(true);
+    $("progText").value = text.replace(/^\uFEFF/, "");
+  };
+  $("progRows").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-go]");
+    if (b) goSpeaker(Number(b.dataset.go));
+  });
+  $("progText").addEventListener("keydown", (e) => e.stopPropagation());
+}
+
+// loadProg asks the Agent for the programme.
+export async function loadProg() {
+  if (!progCall) return;
+  const r = await progCall("prog.get", null);
+  if (r && r.code) { progMsg(progErr(r)); return; }
+  if (r && r.data) { prog = r.data; drawProg(); }
+}
+
+// progEvent takes an event from the Agent: the programme or a check changed.
+export function progEvent(ev) {
+  if (!ev) return;
+  if (ev.kind === "prog" || ev.kind === "file.checked" || ev.kind === "file.new") loadProg();
+}
+
+// clearProg forgets the programme, when the page leaves this Agent.
+export function clearProg() { prog = { items: [], current: -1, rev: 0 }; speakerSeen = null; editProg(false); drawProg(); }
+
+// updateProg follows the state: who may do what, and the speaker now. A
+// new speaker sets the talk timer to that talk's minutes.
+export function updateProg(s, role, holder) {
+  progRole = role || ""; progHolder = !!holder;
+  const sp = s && s.speaker;
+  const key = sp ? sp.index + "@" + sp.at : "";
+  if (speakerSeen !== null && key && key !== speakerSeen && sp.minutes > 0) {
+    setMinutes(sp.minutes);
+    $("tMin").value = minutes;
+    reset();
+  }
+  if (speakerSeen === null || key !== speakerSeen) {
+    const first = speakerSeen === null;
+    speakerSeen = key;
+    if (!first) loadProg();
+  }
+  const r = s && s.ready;
+  $("tabProg").textContent = T("tabProg") + (r && r.total ? ` ${r.ok + r.warn}/${r.total}` : "");
+  drawProg();
+}
+
+// readyText is the one-line count, also for the list of rooms.
+export function readyText(r) {
+  if (!r || !r.total) return "";
+  const parts = [T("rdCount", r.ok + r.warn, r.total)];
+  if (r.missing) parts.push(T("rdMissingN", r.missing));
+  if (r.bad) parts.push(T("rdBadN", r.bad));
+  if (r.warn) parts.push(T("rdWarnN", r.warn));
+  if (r.waiting) parts.push(T("rdWaitN", r.waiting));
+  return parts.join(" · ");
+}
+
+function progMsg(text) {
+  $("progMsg").textContent = text || "";
+  $("progMsg").hidden = !text;
+}
+
+async function goSpeaker(i) {
+  if (!progHolder || i < 0 || i >= prog.items.length) return;
+  $("progNext").disabled = true;
+  const r = await progCall("pres.speaker", { index: i });
+  $("progNext").disabled = false;
+  if (r && r.code) progMsg(progErr(r));
+  else { progMsg(""); loadProg(); }
+}
+
+function editProg(on) {
+  progEditing = on;
+  $("progEditBox").hidden = !on;
+  $("progView").hidden = on;
+  if (on) {
+    $("progText").value = toCSV(prog.items);
+    $("progText").focus({ preventScroll: true });
+  }
+}
+
+async function saveProg() {
+  const rows = parseCSV($("progText").value);
+  if (rows.error) { progMsg(T("progBadLine", rows.error)); return; }
+  $("progSave").disabled = true;
+  const r = await progCall("prog.set", { items: rows.items });
+  $("progSave").disabled = false;
+  if (r && r.code) { progMsg(progErr(r)); return; }
+  progMsg("");
+  if (r && r.data) prog = r.data;
+  editProg(false);
+  drawProg();
+}
+
+function drawProg() {
+  const items = prog.items || [];
+  const cur = prog.current;
+  const now = cur >= 0 && items[cur];
+  $("progNow").innerHTML = now
+    ? `<span class="small muted">${escH(T("progNow"))}</span> <strong>${escH(now.speaker)}</strong>${now.title ? ` · ${escH(now.title)}` : ""}${now.minutes ? ` · <span class="num">${now.minutes}′</span>` : ""}`
+    : `<span class="small muted">${escH(items.length ? T("progNotStarted") : T("progEmpty"))}</span>`;
+  const next = items[cur + 1];
+  $("progNext").hidden = !items.length || progRole === "secretariat";
+  $("progNext").disabled = !progHolder || !next;
+  $("progNext").textContent = next ? T("progNextName", next.speaker || next.title) : T("progNextNone");
+  $("progEdit").disabled = progEditing;
+  $("progSum").textContent = readyText(count(items));
+  $("progRows").innerHTML = items.length ? items.map((it, i) => {
+    const rd = READY[it.ready] || READY.nofile;
+    const isNow = i === cur;
+    return `<tr${isNow ? ' class="now"' : ""}>
+      <td class="num">${escH(it.time || "")}</td>
+      <td><span class="sp">${isNow ? `<span class="now-tag">${escH(T("progNowTag"))}</span> ` : ""}${escH(it.speaker)}</span>${it.title ? `<span class="small muted">${escH(it.title)}</span>` : ""}</td>
+      <td class="small">${it.found ? escH(it.found.split("/").pop()) : it.file ? `<span class="muted">${escH(it.file)}</span>` : ""}${it.minutes ? ` <span class="muted num">· ${it.minutes}′</span>` : ""}</td>
+      <td><span class="rd rd-${rd[0]}" data-ready="${escH(it.ready)}"><span aria-hidden="true">${rd[1]}</span> ${escH(T(rd[2]))}</span></td>
+      <td class="act">${progRole !== "secretariat" ? `<button class="btn ghost small" type="button" data-go="${i}" ${progHolder ? "" : "disabled"} title="${escH(T("progGo"))}" aria-label="${escH(T("progGo"))}: ${escH(it.speaker)}">▶</button>` : ""}</td>
+    </tr>`;
+  }).join("") : `<tr><td colspan="5" class="muted small">${escH(T("progEmptyHint"))}</td></tr>`;
+}
+
+function count(items) {
+  const r = { total: items.length, ok: 0, warn: 0, bad: 0, missing: 0, waiting: 0 };
+  for (const it of items) {
+    if (it.ready === "ok") r.ok++;
+    else if (it.ready === "warn") r.warn++;
+    else if (it.ready === "bad") r.bad++;
+    else if (it.ready === "checking") r.waiting++;
+    else r.missing++;
+  }
+  return r;
+}
+
+// ---- CSV ----
+//
+// Columns: time; speaker; title; file; minutes. Commas, semicolons or tabs
+// (a paste from a spreadsheet) separate them; quotes work as in CSV; a
+// first line of column names is skipped.
+
+const HEAD = /^(time|ώρα|ωρα)$/i;
+
+export function parseCSV(text) {
+  const lines = splitCSV(String(text || ""));
+  const items = [];
+  for (let n = 0; n < lines.length; n++) {
+    const f = lines[n].map((x) => x.trim());
+    if (!f.some(Boolean)) continue;
+    if (n === 0 && HEAD.test(f[0] || "")) continue;
+    let [time = "", speaker = "", title = "", file = "", min = ""] = f;
+    time = time.replace(/^(\d{1,2})[.](\d{2})$/, "$1:$2").replace(/^(\d):/, "0$1:");
+    if (time && !/^([01]?\d|2[0-3]):[0-5]\d$/.test(time)) return { error: n + 1 };
+    const minutes = min === "" ? 0 : Number(min.replace(/[^\d]/g, ""));
+    if (!Number.isInteger(minutes) || minutes < 0 || minutes > 600) return { error: n + 1 };
+    items.push({ time, speaker, title, file, minutes });
+  }
+  if (items.length > 300) return { error: 301 };
+  return { items };
+}
+
+function splitCSV(text) {
+  const first = text.split(/\r?\n/, 1)[0] || "";
+  const sep = first.includes("\t") ? "\t" : (first.split(";").length >= first.split(",").length ? ";" : ",");
+  const rows = [];
+  let row = [], cell = "", q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) {
+      if (c === '"' && text[i + 1] === '"') { cell += '"'; i++; }
+      else if (c === '"') q = false;
+      else cell += c;
+    } else if (c === '"' && cell === "") q = true;
+    else if (c === sep) { row.push(cell); cell = ""; }
+    else if (c === "\n" || c === "\r") {
+      if (c === "\r" && text[i + 1] === "\n") i++;
+      row.push(cell); rows.push(row); row = []; cell = "";
+    } else cell += c;
+  }
+  if (cell !== "" || row.length) { row.push(cell); rows.push(row); }
+  return rows;
+}
+
+function toCSV(items) {
+  const q = (s) => /[;"\n]/.test(String(s)) ? `"${String(s).replace(/"/g, '""')}"` : String(s ?? "");
+  const head = T("progCsvHead");
+  return [head, ...(items || []).map((it) => [it.time || "", it.speaker || "", it.title || "", it.file || "", it.minutes || ""].map(q).join(";"))].join("\n") + "\n";
+}

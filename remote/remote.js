@@ -11,7 +11,7 @@
 import { T, setLang, lang, applyI18n, errText } from "./i18n.js";
 import { Sha256 } from "./sha256.js";
 import { initLive, liveState, liveEvent, liveShown, liveActive } from "./live.js";
-import { initTimer, redrawTimer, initPreview, updatePreview, initScreen, showScreen, initCheck, runCheck, redrawCheck, OPENABLE, initMedia, updateMedia, initLaser, updateLaser, initMessages, messageEvent, clearMessages } from "./stage.js";
+import { initTimer, redrawTimer, initPreview, updatePreview, initScreen, showScreen, initCheck, runCheck, redrawCheck, OPENABLE, initMedia, updateMedia, initLaser, updateLaser, initMessages, messageEvent, clearMessages, initProg, loadProg, progEvent, clearProg, updateProg, readyText, checkTag } from "./stage.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -381,6 +381,8 @@ async function onMsg(m) {
       if (m.data?.kind === "control.taken") cmdMsg(T("takenBySupervisor", m.data.by?.name || ""));
       liveEvent(m.data);
       messageEvent(m.data);
+      progEvent(m.data);
+      if (m.data?.kind === "file.checked" && !$("paneFiles").hidden) loadFiles();
       return;
     case "bye":
       forgetR();
@@ -870,7 +872,7 @@ function renderLive() {
   $("btnRelease").hidden = !canPres || !holder;
   $("tabPres").hidden = !canPres;
   $("tabScreen").hidden = !canPres;
-  if (!canPres && $("paneFiles").hidden) tab("files");
+  if (!canPres && (!$("panePres").hidden || !$("paneScreen").hidden)) tab("files");
   $("cFile").textContent = s.file ? s.file : T("noFile");
   $("cStatus").innerHTML = statusBadge(s.status) + appText(s);
   $("cSlide").textContent = updateMedia(s, holder) || slideText(s);
@@ -884,6 +886,7 @@ function renderLive() {
   updatePreview(s, canPres);
   liveState(agent.id || "agent", s);
   updateLaser(s, holder);
+  updateProg(s, agent.role, holder);
   renderTop();
   if (!$("paneFiles").hidden) renderFiles();
 }
@@ -892,9 +895,11 @@ function tab(which) {
   $("tabPres").setAttribute("aria-selected", which === "pres");
   $("tabFiles").setAttribute("aria-selected", which === "files");
   $("tabScreen").setAttribute("aria-selected", which === "screen");
+  $("tabProg").setAttribute("aria-selected", which === "prog");
   $("panePres").hidden = which !== "pres";
   $("paneFiles").hidden = which !== "files";
   $("paneScreen").hidden = which !== "screen";
+  $("paneProg").hidden = which !== "prog";
   showScreen(which === "screen" && !liveShown(which === "screen"));
 }
 
@@ -931,6 +936,11 @@ function wireLive() {
   $("tabPres").onclick = () => tab("pres");
   $("tabFiles").onclick = () => { tab("files"); loadFiles(); };
   $("tabScreen").onclick = () => tab("screen");
+  $("tabProg").onclick = () => { tab("prog"); loadProg(); };
+  initProg(async (c, args) => {
+    const r = await call(c, args, c === "pres.speaker" ? 30000 : 10000);
+    return r.t === "ok" ? { data: r.data } : { code: r.code, err: r.err };
+  }, errMsg);
   // Full control (0.3): the live picture with mouse, keyboard and touch.
   const liveCall = async (c, args, timeout) => {
     if (phase !== "live" || !dc) return { code: "LINK" };
@@ -1060,7 +1070,7 @@ function renderFiles() {
     const lite = agent?.state?.os === "browser";
     const openable = lite ? /\.pdf$/i.test(name) : OPENABLE.test(name);
     return `<tr data-path="${esc(e.path)}" data-dir="${e.dir ? 1 : 0}"${e.newer ? ' class="older"' : ""}>
-      <td><span class="fname">${e.dir ? ICON_DIR : ICON_FILE}<span>${e.dir ? `<a href="#" data-act="cd">${esc(name)}</a>` : esc(name)}</span>${e.open ? `<span class="open-tag">${esc(T("inUse"))}</span>` : ""}${e.latest ? `<span class="ver new">${esc(T("verNew"))}</span>` : ""}${e.newer ? `<span class="ver old">${esc(T("verOld"))}</span>` : ""}</span></td>
+      <td><span class="fname">${e.dir ? ICON_DIR : ICON_FILE}<span>${e.dir ? `<a href="#" data-act="cd">${esc(name)}</a>` : esc(name)}</span>${checkTag(e)}${e.open ? `<span class="open-tag">${esc(T("inUse"))}</span>` : ""}${e.latest ? `<span class="ver new">${esc(T("verNew"))}</span>` : ""}${e.newer ? `<span class="ver old">${esc(T("verOld"))}</span>` : ""}</span></td>
       <td class="small muted num">${e.dir ? "" : fmtSize(e.size)}</td>
       <td class="small muted num">${new Date(e.mtime * 1000).toLocaleString(locale, { hour12: false, dateStyle: "short", timeStyle: "short" })}</td>
       <td class="act">
@@ -1235,6 +1245,7 @@ function ended(key, detail) {
   phase = "ended";
   liveState("", null);
   clearMessages();
+  clearProg();
   linking = false;
   kick && kick();
   clearInterval(pinger);

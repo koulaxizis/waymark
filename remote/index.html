@@ -190,6 +190,7 @@
         <button role="tab" id="tabPres" type="button" aria-selected="true" data-i18n="tabPres"></button>
         <button role="tab" id="tabFiles" type="button" aria-selected="false" data-i18n="tabFiles"></button>
         <button role="tab" id="tabScreen" type="button" aria-selected="false" data-i18n="tabScreen"></button>
+        <button role="tab" id="tabProg" type="button" aria-selected="false" data-i18n="tabProg"></button>
       </div>
       <section id="checkBox" class="check" hidden aria-live="polite">
         <div class="row" style="justify-content:space-between;flex-wrap:nowrap">
@@ -298,6 +299,31 @@
           <div id="scrMsg" class="msg err" hidden></div>
           <p class="small muted" data-i18n="screenNote" style="margin-top:8px"></p>
         </div>
+      </section>
+      <section id="paneProg" hidden>
+        <div class="row prog-head">
+          <div id="progNow" class="prog-now" aria-live="polite"></div>
+          <button id="progNext" class="btn primary" type="button"></button>
+        </div>
+        <p id="progSum" class="small" aria-live="polite"></p>
+        <div id="progView">
+          <div class="toolbar">
+            <button id="progEdit" class="btn" type="button" data-i18n="progEdit"></button>
+            <button id="progCsv" class="btn" type="button" data-i18n="progCsv"></button>
+            <input id="progCsvFile" type="file" accept=".csv,.tsv,.txt,text/csv,text/plain" hidden>
+          </div>
+          <table class="prog"><tbody id="progRows"></tbody></table>
+        </div>
+        <div id="progEditBox" hidden>
+          <label for="progText" class="small" data-i18n="progEditHint"></label>
+          <textarea id="progText" spellcheck="false" autocomplete="off"></textarea>
+          <div class="toolbar">
+            <button id="progSave" class="btn primary" type="button" data-i18n="progSave"></button>
+            <button id="progCancel" class="btn" type="button" data-i18n="cancel"></button>
+          </div>
+        </div>
+        <p id="progMsg" class="msg err" hidden></p>
+        <p class="small muted" data-i18n="progNote"></p>
       </section>
       <section id="paneFiles" hidden>
         <div class="toolbar">

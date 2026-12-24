@@ -276,3 +276,20 @@ tr.older .fname > span:first-of-type { color: var(--text-secondary); }
 .msg-list .text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .msg-form { gap: 8px; flex-wrap: nowrap; }
 .msg-form input { flex: 1; min-width: 0; }
+
+/* Programme and readiness (11, Β5, 0.3b). The word always goes with the
+   colour and the icon. */
+.rd { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.rd-ok { color: var(--success); }
+.rd-wait { color: var(--warning); }
+.rd-err { color: var(--error); }
+.rd-off { color: var(--text-secondary); }
+.chk-tag { margin-left: 8px; font-size: 12px; }
+.prog-head { justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+.prog-now { min-width: 0; overflow-wrap: anywhere; }
+table.prog { width: 100%; border-collapse: collapse; }
+table.prog td { padding: 6px 4px; border-bottom: 1px solid var(--border); vertical-align: top; }
+table.prog td .sp { display: block; font-weight: 600; }
+table.prog tr.now td { background: rgba(127,127,127,.10); }
+.now-tag { font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 6px; border: 1px solid currentColor; }
+#progText { width: 100%; min-height: 180px; font: 13px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }

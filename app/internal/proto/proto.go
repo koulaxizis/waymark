@@ -88,6 +88,13 @@ const (
 	// (Β6, 0.3b): the operator and the secretariat talk without a phone.
 	// The Agent passes it on as an event "msg" and keeps no copy.
 	CmdMsgSend = "msg.send"
+	// The event programme (11, 0.3b): speakers, times and their files, kept
+	// on the Agent in its folder. Every role reads it and the secretariat
+	// prepares it; pres.speaker (holder only) moves to a speaker and opens
+	// that speaker's file.
+	CmdProgGet     = "prog.get"
+	CmdProgSet     = "prog.set"
+	CmdPresSpeaker = "pres.speaker"
 )
 
 // Error codes. The Controller shows each one as a sentence and what to do.
@@ -175,7 +182,7 @@ func Allowed(r Role, cmd string) bool {
 	case CmdPing, CmdStateGet, CmdFileList, CmdFileOffer, CmdFileChunk, CmdFileDone,
 		CmdFileGet, CmdFileMkdir, CmdFileRename, CmdFileDelete:
 		return r.Valid() // the secretariat may not rename or delete a file in use; the Agent checks that
-	case CmdFileCheck, CmdMsgSend:
+	case CmdFileCheck, CmdMsgSend, CmdProgGet, CmdProgSet:
 		return r.Valid()
 	case CmdControlTake, CmdControlFree, CmdSlidePreview, CmdScreenShot, CmdFileFix,
 		CmdRemoteAsk, CmdRemoteFrame, CmdRemoteInput, CmdRemoteEnd:
@@ -254,6 +261,77 @@ type State struct {
 	// Remote is the session running now, if any. Every role sees it.
 	RemoteOK bool    `json:"remoteOk,omitempty"`
 	Remote   *Remote `json:"remote,omitempty"`
+	// The programme (11, 0.3b): the speaker now and how ready the files
+	// are (Β5). Both are absent when there is no programme.
+	Speaker *Speaker `json:"speaker,omitempty"`
+	Ready   *Ready   `json:"ready,omitempty"`
+}
+
+// ProgItem is one talk of the programme.
+type ProgItem struct {
+	Time    string `json:"time,omitempty"` // "HH:MM", 24-hour clock
+	Speaker string `json:"speaker"`
+	Title   string `json:"title,omitempty"`
+	File    string `json:"file,omitempty"`    // a path or a file name in the Agent folder
+	Minutes int    `json:"minutes,omitempty"` // length of the talk, for the timer
+}
+
+// ProgArgs is the whole programme, as prog.set sends it.
+type ProgArgs struct {
+	Items []ProgItem `json:"items"`
+}
+
+// ProgRow is one talk with how ready its file is.
+type ProgRow struct {
+	ProgItem
+	// Ready: nofile (no file named), missing (not in the folder yet),
+	// checking, ok, warn or bad.
+	Ready string `json:"ready"`
+	Found string `json:"found,omitempty"` // the file in the folder it stands for
+}
+
+// Prog is the programme as prog.get answers it.
+type Prog struct {
+	Items   []ProgRow `json:"items"`
+	Current int       `json:"current"` // index of the speaker now, -1 none
+	Rev     int64     `json:"rev"`     // changes on every edit (Unix ms)
+}
+
+// Readiness words of a ProgRow.
+const (
+	ReadyNoFile   = "nofile"
+	ReadyMissing  = "missing"
+	ReadyChecking = "checking"
+)
+
+// Programme limits.
+const (
+	ProgMaxItems = 300
+	ProgMaxText  = 200
+)
+
+// SpeakerArgs names the talk to move to.
+type SpeakerArgs struct {
+	Index int `json:"index"`
+}
+
+// Speaker is the talk going on now.
+type Speaker struct {
+	Index   int    `json:"index"`
+	Speaker string `json:"speaker"`
+	Title   string `json:"title,omitempty"`
+	Minutes int    `json:"minutes,omitempty"`
+	At      int64  `json:"at"` // when the operator moved to it (Unix ms)
+}
+
+// Ready counts the talks of the programme by how ready their files are.
+type Ready struct {
+	Total   int `json:"total"`
+	OK      int `json:"ok"`
+	Warn    int `json:"warn"`
+	Bad     int `json:"bad"`
+	Missing int `json:"missing"` // no file named, or not in the folder yet
+	Waiting int `json:"waiting"` // being checked
 }
 
 // Full-control modes (0.3).
@@ -287,6 +365,9 @@ type Entry struct {
 	// several.
 	Newer  string `json:"newer,omitempty"`
 	Latest bool   `json:"latest,omitempty"`
+	// Check is what the automatic check found (12, 0.3b): ok, warn or bad;
+	// "" before it ran.
+	Check string `json:"check,omitempty"`
 }
 
 // Arguments of the commands that take any.
@@ -541,6 +622,8 @@ type Event struct {
 	By   *Peer  `json:"by,omitempty"`
 	// Why full control ended (remote.ended): one of the RemoteEnd... words.
 	Why string `json:"why,omitempty"`
+	// Level of an automatic check (file.checked): ok, warn or bad.
+	Level string `json:"level,omitempty"`
 	// A message (msg): its text and when the Agent passed it on (Unix ms).
 	Text string `json:"text,omitempty"`
 	At   int64  `json:"at,omitempty"`
