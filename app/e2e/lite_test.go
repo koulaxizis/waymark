@@ -132,7 +132,14 @@ func TestAgentLite(t *testing.T) {
 	if id == "" {
 		fatal("the page did not pair")
 	}
-	sasPage, _ := os.ReadFile(filepath.Join(out, "sas.txt"))
+	// The page writes its number once it has accepted and has a folder.
+	var sasPage []byte
+	for i := 0; i < 300 && len(sasPage) == 0; i++ {
+		sasPage, _ = os.ReadFile(filepath.Join(out, "sas.txt"))
+		if len(sasPage) == 0 {
+			time.Sleep(100 * time.Millisecond)
+		}
+	}
 	u.mu.Lock()
 	if strings.TrimSpace(string(sasPage)) != u.sas {
 		t.Errorf("check number: page %q, Controller %q", sasPage, u.sas)
@@ -216,12 +223,17 @@ func TestAgentLite(t *testing.T) {
 			fatal("upload %s: %v", name, err)
 		}
 	}
+	// The same picture sent again (as after an answer lost on a link that
+	// dropped) finds the one already there: no "2 (2).png".
+	if final, err := c.Upload(id, filepath.Join(out, "p1.png"), "pics/2.png"); err != nil || final != "pics/2.png" {
+		fatal("upload pics/2.png again: %q %v", final, err)
+	}
 	for _, step := range []struct {
 		cmd  string
 		args any
 	}{{proto.CmdPresOpen, proto.OpenArgs{Path: "pics"}}, {proto.CmdPresStart, nil}, {proto.CmdPresNext, nil},
 		{proto.CmdPresPointer, proto.PointerArgs{X: 0.5, Y: 0.5, On: true}}} {
-		if _, err := c.Call(id, step.cmd, step.args); err != nil {
+		if err := callFleeting(c, id, step.cmd, step.args); err != nil {
 			fatal("%s: %v", step.cmd, err)
 		}
 	}
@@ -269,6 +281,19 @@ func TestAgentLite(t *testing.T) {
 	if err != nil {
 		t.Fatalf("page script: %v\n%s", err, stderr.String())
 	}
+}
+
+// callFleeting is c.Call that sends a pointer move once more when the link
+// dropped under it: such commands are never sent again by the Controller
+// (proto.Fleeting), and the CI network does drop and restore the Lite's
+// direct channel now and then.
+func callFleeting(c *controller.Controller, id, cmd string, args any) error {
+	_, err := c.Call(id, cmd, args)
+	for i := 0; i < 50 && err != nil && proto.Fleeting(cmd) && strings.Contains(err.Error(), "connection dropped"); i++ {
+		time.Sleep(100 * time.Millisecond)
+		_, err = c.Call(id, cmd, args)
+	}
+	return err
 }
 
 func waitState(c *controller.Controller, id string, f func(*proto.State) bool) *proto.State {
