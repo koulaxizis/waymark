@@ -792,9 +792,13 @@ func (a *Agent) handle(p *peer, c Link, m proto.Msg) *proto.Msg {
 	case proto.CmdFileDone:
 		var args proto.DoneArgs
 		json.Unmarshal(m.Args, &args)
-		final, err := a.store.Done(args.ID)
+		final, again, err := a.store.Finish(args.ID)
 		if err != nil {
 			return failErr(m, err)
+		}
+		if again {
+			// Sent once more after a lost answer: it is already here.
+			return ok(m, proto.PathArgs{Path: final})
 		}
 		a.ui.Log("received %s from %s", final, p.info.Name)
 		ev := proto.Event{Kind: "file.new", Path: final, By: &p.info}

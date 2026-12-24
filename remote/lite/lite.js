@@ -573,7 +573,8 @@ async function handle(link, m) {
       case "file.offer": return ok(m, await offer(a));
       case "file.chunk": return ok(m, { offset: await chunk(a) });
       case "file.done": {
-        const path = await done(a.id);
+        const { path, again } = await done(a.id);
+        if (again) return ok(m, { path }); // already here: no second "new file"
         const ev = { kind: "file.new", path, by: peerInfo() };
         link.send({ v: VERSION, t: "event", data: ev });
         changed();
@@ -775,6 +776,26 @@ async function newerOf(rel) {
 const xfers = new Map(); // id -> { path, size, sha, off, w, h, name }
 async function opfs() { return navigator.storage.getDirectory(); }
 
+// Uploads that finished lately (files.go recent): sent again after a lost
+// answer, they find their file instead of storing a second copy.
+const RECENT_FOR = 10 * 60 * 1000, MAX_RECENT = 256;
+const recentDone = new Map(); // id -> { path, size, at }
+function remember(id, path, size) {
+  const now = Date.now();
+  for (const [k, f] of recentDone) if (now - f.at > RECENT_FOR || recentDone.size >= MAX_RECENT) recentDone.delete(k);
+  recentDone.set(id, { path, size, at: now });
+}
+async function recentOf(id) {
+  const f = recentDone.get(id);
+  if (!f) return "";
+  if (Date.now() - f.at > RECENT_FOR) { recentDone.delete(id); return ""; }
+  try {
+    if ((await (await fileOf(f.path)).getFile()).size === f.size) return f.path;
+  } catch {}
+  recentDone.delete(id);
+  return "";
+}
+
 async function offer(a) {
   const rel = clean(a.path);
   const size = Number(a.size);
@@ -785,6 +806,8 @@ async function offer(a) {
   const id = hex(new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode(`${rel.toLowerCase()}\0${size}\0${sha}`))).slice(0, 8));
   let x = xfers.get(id);
   if (!x) {
+    const had = await recentOf(id);
+    if (had) return { id, path: had, offset: size };
     // A transfer this page has seen resumes; one from before a reload starts over.
     const name = "part-" + id;
     const fh = await (await opfs()).getFileHandle(name, { create: true });
@@ -807,9 +830,14 @@ async function chunk(a) {
   return x.off;
 }
 
+// done returns { path, again }: again when it had finished already.
 async function done(id) {
   const x = xfers.get(id);
-  if (!x) throw new WErr("NOT_FOUND", "unknown transfer, offer the file again");
+  if (!x) {
+    const had = await recentOf(id);
+    if (had) return { path: had, again: true };
+    throw new WErr("NOT_FOUND", "unknown transfer, offer the file again");
+  }
   if (x.off !== x.size) throw new WErr("BAD_REQUEST", `file incomplete: ${x.off} of ${x.size} bytes`);
   xfers.delete(id);
   const root = await opfs();
@@ -825,8 +853,9 @@ async function done(id) {
   const w = await fh.createWritable();
   await src.stream().pipeTo(w);
   await root.removeEntry(x.name).catch(() => {});
+  remember(id, final, x.size);
   if (show_.file) newerOf(show_.file).then((n) => { if (n !== show_.newer) { show_.newer = n; changed(); } });
-  return final;
+  return { path: final, again: false };
 }
 
 // hashOf reads a file once for its SHA-256; it is kept while unchanged.

@@ -24,6 +24,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 	"unicode"
 
 	"github.com/koulaxizis/waymark/app/internal/proto"
@@ -67,7 +68,25 @@ type Store struct {
 	// open is the path of the presentation in use, which the secretariat may
 	// not rename or delete.
 	open string
+	// recent remembers uploads that finished lately, by transfer id, so
+	// that the same upload sent again after a lost answer finds its file
+	// instead of storing a second copy.
+	recent map[string]finished
 }
+
+// finished is an upload that ended, as recent keeps it.
+type finished struct {
+	path string
+	size int64
+	at   time.Time
+}
+
+// RecentFor is how long a finished upload is recognised when sent again.
+// MaxRecent caps how many are kept.
+const (
+	RecentFor = 10 * time.Minute
+	MaxRecent = 256
+)
 
 // New opens (and creates) the Agent folder.
 func New(root string) (*Store, error) {
@@ -349,6 +368,11 @@ func (s *Store) Offer(a proto.OfferArgs) (proto.OfferReply, error) {
 	data, meta := s.partialPaths(id)
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if final, ok := s.recentLocked(id); ok {
+		// It arrived whole a moment ago and only the answer was lost:
+		// nothing to send, and file.done gives the same name again.
+		return proto.OfferReply{ID: id, Path: final, Offset: a.Size}, nil
+	}
 	var off int64
 	if st, err := os.Stat(data); err == nil && st.Size() <= a.Size {
 		off = st.Size()
@@ -418,41 +442,88 @@ func (s *Store) Chunk(a proto.ChunkArgs) (int64, error) {
 
 // Done checks the hash and moves the file to its final name, which it returns.
 func (s *Store) Done(id string) (string, error) {
+	final, _, err := s.Finish(id)
+	return final, err
+}
+
+// Finish is Done that also tells when the upload had already finished
+// (again): its answer was lost and the same file.done came once more.
+func (s *Store) Finish(id string) (final string, again bool, err error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	p, data, err := s.loadPartial(id)
 	if err != nil {
-		return "", err
+		if f, ok := s.recentLocked(id); ok && CodeOf(err) == proto.ErrNotFound {
+			return f, true, nil
+		}
+		return "", false, err
 	}
 	_, meta := s.partialPaths(id)
 	sum, size, err := hashFile(data)
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
 	if size != p.Size {
-		return "", errf(proto.ErrBadRequest, "file incomplete: %d of %d bytes", size, p.Size)
+		return "", false, errf(proto.ErrBadRequest, "file incomplete: %d of %d bytes", size, p.Size)
 	}
 	if sum != p.SHA256 {
 		os.Remove(data)
 		os.Remove(meta)
-		return "", errf(proto.ErrHashMismatch, "the file arrived damaged, send it again")
+		return "", false, errf(proto.ErrHashMismatch, "the file arrived damaged, send it again")
 	}
-	final, err := s.uniqueLocked(p.Path)
+	final, err = s.uniqueLocked(p.Path)
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
 	dst, err := s.abs(final)
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
 	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
-		return "", err
+		return "", false, err
 	}
 	if err := os.Rename(data, dst); err != nil {
-		return "", err
+		return "", false, err
 	}
 	os.Remove(meta)
-	return final, nil
+	s.rememberLocked(id, final, size)
+	return final, false, nil
+}
+
+// rememberLocked keeps a finished upload for RecentFor. Call with s.mu held.
+func (s *Store) rememberLocked(id, final string, size int64) {
+	now := time.Now()
+	if s.recent == nil {
+		s.recent = map[string]finished{}
+	}
+	for k, f := range s.recent {
+		if now.Sub(f.at) > RecentFor || len(s.recent) >= MaxRecent {
+			delete(s.recent, k)
+		}
+	}
+	s.recent[id] = finished{path: final, size: size, at: now}
+}
+
+// recentLocked returns where a finished upload went, while it is recent and
+// that file is still there with its size. Call with s.mu held.
+func (s *Store) recentLocked(id string) (string, bool) {
+	f, ok := s.recent[id]
+	if !ok {
+		return "", false
+	}
+	if time.Since(f.at) > RecentFor {
+		delete(s.recent, id)
+		return "", false
+	}
+	abs, err := s.abs(f.path)
+	if err != nil {
+		return "", false
+	}
+	if st, err := os.Stat(abs); err != nil || !st.Mode().IsRegular() || st.Size() != f.size {
+		delete(s.recent, id)
+		return "", false
+	}
+	return f.path, true
 }
 
 // uniqueLocked returns rel, or rel with " (n)" before the extension, so that
