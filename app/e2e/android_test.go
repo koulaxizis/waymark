@@ -6,6 +6,8 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -103,6 +105,14 @@ func TestAndroidApp(t *testing.T) {
 	if code == "" {
 		cmd.Process.Kill()
 		cmd.Wait()
+		t.Logf("DevTools sockets:\n%s", adbOut(t, "shell", "grep", "devtools", "/proc/net/unix"))
+		if r, err := http.Get("http://127.0.0.1:9333/json/version"); err == nil {
+			b, _ := io.ReadAll(r.Body)
+			r.Body.Close()
+			t.Logf("DevTools /json/version: %s", b)
+		} else {
+			t.Logf("DevTools /json/version: %v", err)
+		}
 		t.Fatalf("the app showed no return code\n%s\n%s", stdout.String(), stderr.String())
 	}
 	t.Logf("return code %s", code)
