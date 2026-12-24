@@ -79,6 +79,33 @@ try {
   await page.waitForFunction(() => !document.getElementById("scrImg").hidden && document.getElementById("scrInfo").textContent, null, { timeout: 10000 });
   const screen = await page.textContent("#scrInfo");
   await shot("5b-screen");
+  // Full control (0.3): ask, the presenter allows, the live picture draws,
+  // and a click, typing, a shortcut, Greek text and a right click arrive.
+  await page.click("#btnLive");
+  await page.waitForSelector("#liveWrap:not([hidden])", { timeout: 40000 });
+  await page.waitForFunction(() => /×/.test(document.getElementById("liveInfo").textContent), null, { timeout: 10000 });
+  const live = await page.textContent("#liveInfo");
+  const painted = await page.evaluate(() => {
+    const c = document.getElementById("liveCanvas");
+    const d = c.getContext("2d").getImageData(Math.floor(c.width / 2), Math.floor(c.height / 2), 1, 1).data;
+    return d[2] > 80 && d[3] === 255;
+  });
+  if (!painted) throw new Error("the live picture was not drawn");
+  const box = await page.locator("#liveCanvas").boundingBox();
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await page.keyboard.type("Hi 1!");
+  await page.keyboard.press("Control+c");
+  await page.fill("#liveText", "Γειά σου");
+  await page.press("#liveText", "Enter");
+  // Typing in the text box scrolled the page: measure the picture again.
+  const box2 = await page.locator("#liveCanvas").boundingBox();
+  await page.mouse.click(box2.x + box2.width / 4, box2.y + box2.height / 4, { button: "right" });
+  await page.waitForTimeout(800);
+  await shot("5c-live");
+  await page.click("#btnLiveEnd");
+  await page.waitForSelector("#liveWrap[hidden]", { state: "attached", timeout: 10000 });
+  await page.waitForSelector("#btnLive:not([hidden])", { timeout: 10000 });
+  const liveEnd = "ended";
   await page.click("#tabPres");
   // A reload drops the link; the page comes back by itself with the key it
   // kept, no QR, and the presenter still holds the control.
@@ -157,7 +184,7 @@ try {
     bt = await page.textContent("#cSlide");
     await shot("8-bluetooth");
   }
-  log(JSON.stringify({ SAS: sas, Slide: slide, Resumed: resumed, Relayed: relayed, Notes: notes, RelayNotes: relayNotes, Timer: timer, Screen: screen, Check: check, Bluetooth: bt }));
+  log(JSON.stringify({ SAS: sas, Slide: slide, Resumed: resumed, Relayed: relayed, Notes: notes, RelayNotes: relayNotes, Timer: timer, Screen: screen, Check: check, Bluetooth: bt, Live: live, LiveEnd: liveEnd }));
 } finally {
   await browser.close();
 }

@@ -64,7 +64,7 @@ func (a *App) AgentAcceptPhone(code string) error {
 	if inv == nil {
 		return errors.New("show a QR first")
 	}
-	acc, err := inv.Accept(code, (&agentUI{app: a}).Prompt)
+	acc, err := inv.Accept(code, ag.PairingPrompt((&agentUI{app: a}).Prompt))
 	if err != nil {
 		return err
 	}

@@ -47,6 +47,7 @@ type Input struct {
 	Relay     bool   // a relay address is set
 	Update    bool   // the update check is on
 	ScreenOff bool   // the presenter turned the screen view off
+	RemoteOn  bool   // the presenter allows requests for full control (0.3)
 	// Bluetooth reports whether a Bluetooth adapter answers; nil skips it.
 	Bluetooth func() error
 	// Displays returns the size of each display; nil skips it.
@@ -160,6 +161,11 @@ func Run(in Input) Report {
 		}
 		if in.ScreenOff {
 			add("screen-view", Info, "the presenter turned the screen view off")
+		}
+		if in.RemoteOn {
+			add("remote", Info, "requests for full control are allowed (asked each time)")
+		} else {
+			add("remote", Info, "full control is off; the self-test checks whether it would work")
 		}
 	}
 	if d := fontDir(); d != "" {

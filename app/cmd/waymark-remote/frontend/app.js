@@ -2,6 +2,7 @@
 // Wails bindings (window.go.main.App) and events (window.runtime).
 import { T, setLang, lang, applyI18n, errText } from "./i18n.js";
 import * as viewer from "./viewer.js";
+import { initLive, liveState, liveEvent, liveShown, liveActive } from "./live.js";
 import { initTimer, redrawTimer, initPreview, updatePreview, initScreen, showScreen, initCheck, runCheck, redrawCheck, OPENABLE, initMedia, updateMedia, fmtTime } from "./stage.js";
 
 const go = () => window.go.main.App;
@@ -135,20 +136,21 @@ function drawDiag() {
       <span class="what"><strong>${escD(T("diag_" + l.id))}</strong> · ${escD(l.detail)}</span></li>`;
   }).join("");
 }
-async function runDiag() {
-  $("diagMsg").textContent = "";
+async function runDiag(selfTest) {
+  $("diagMsg").textContent = selfTest === true ? T("diagRemoteNote") : "";
   $("diagSum").textContent = T("diagRunning");
   $("diagList").innerHTML = "";
   $("btnDiagCopy").disabled = true;
   try {
-    const r = await go().RunDiagnostics();
+    const r = selfTest === true ? await go().RunRemoteSelfTest() : await go().RunDiagnostics();
     diagLast = r.report; diagText = r.text;
     drawDiag();
     $("btnDiagCopy").disabled = false;
   } catch (e) { $("diagSum").textContent = String(e?.message || e); }
 }
-$("btnDiag").onclick = () => { $("diagDlg").showModal(); runDiag(); };
-$("btnDiagAgain").onclick = runDiag;
+$("btnDiag").onclick = () => { $("diagDlg").showModal(); runDiag(false); };
+$("btnDiagAgain").onclick = () => runDiag(false);
+$("btnDiagRemote").onclick = () => runDiag(true);
 $("btnDiagClose").onclick = () => $("diagDlg").close();
 $("btnDiagCopy").onclick = async () => {
   if (diagText && (await window.runtime.ClipboardSetText(diagText))) $("diagMsg").textContent = T("diagCopied");
@@ -216,6 +218,21 @@ function initAgent() {
   go().AgentScreenAllowed().then((on) => ($("allowScreen").checked = on));
   $("allowScreen").onchange = () => go().AgentAllowScreen($("allowScreen").checked);
   $("btnWatchStop").onclick = () => { $("allowScreen").checked = false; go().AgentAllowScreen(false); };
+  // Full control (0.3): off until the presenter turns it on.
+  go().AgentRemoteAllowed().then((on) => ($("allowRemote").checked = on));
+  $("allowRemote").onchange = () => go().AgentAllowRemote($("allowRemote").checked);
+  $("btnRemoteStop").onclick = () => go().AgentEndRemote();
+  on("agent:remote-ask", (p) => {
+    $("remoteAskWho").textContent = T("remoteAskWho", p.name, T("role_" + p.role));
+    $("remoteAskHint").textContent = T("remoteAskHint", p.secs);
+    if (!$("remoteDlg").open) $("remoteDlg").showModal();
+  });
+  on("agent:remote-ask-done", () => $("remoteDlg").open && $("remoteDlg").close());
+  const remoteAnswer = (m) => { $("remoteDlg").close(); go().AgentRemoteAnswer(m); };
+  $("btnRemoteAllow").onclick = () => remoteAnswer("full");
+  $("btnRemoteView").onclick = () => remoteAnswer("view");
+  $("btnRemoteNo").onclick = () => remoteAnswer("");
+  $("remoteDlg").addEventListener("cancel", () => go().AgentRemoteAnswer(""));
   on("agent:event", (e) => { if (e.kind === "file.new") loadAgentFiles(); });
   $("btnAccept").onclick = () => { go().AgentAnswer(true, $("promptRole").value); $("promptDlg").close(); };
   $("btnReject").onclick = () => { go().AgentAnswer(false, ""); $("promptDlg").close(); };
@@ -402,6 +419,12 @@ function renderAgentState() {
     : slideText(s);
   $("aStatus").innerHTML = statusBadge(s.status);
   // Whoever looks at this screen is named here, with a way to stop it (0.2).
+  const rm = s.remote;
+  $("remoteBanner").hidden = !rm;
+  if (rm) {
+    $("remoteTitle").textContent = T(rm.mode === "view" ? "remoteViewTitle" : "remoteTitle");
+    $("remoteWho").textContent = rm.by.name;
+  }
   const watching = s.watching || [];
   $("watchBanner").hidden = !watching.length;
   $("watchWho").textContent = watching.map((p) => p.name).join(", ");
@@ -502,6 +525,7 @@ function initController() {
   on("ctrl:event", ({ agent, event }) => {
     if (event.kind === "file.new" && agent === selected) loadFiles();
     if (event.kind === "control.taken") cmdMsg(T("takenBySupervisor", event.by?.name || ""));
+    if (agent === selected) liveEvent(event);
   });
   on("ctrl:progress", renderProgress);
   on("ctrl:refresh", (id) => id === selected && loadFiles());
@@ -513,6 +537,19 @@ function initController() {
   $("tabPres").onclick = () => tab("pres");
   $("tabFiles").onclick = () => { tab("files"); loadFiles(); };
   $("tabScreen").onclick = () => tab("screen");
+  // Full control (0.3): the live picture with mouse and keyboard.
+  const liveCall = async (c, args) => {
+    if (!selected) return { code: "LINK" };
+    const r = await go().CtrlCall(selected, c, args ?? null);
+    return r && r.code ? { code: r.code, err: r.err } : { data: r.data };
+  };
+  initLive({
+    call: liveCall,
+    errText: (r) => errText(r.code, r.err),
+    mayAsk: () => { const a = agentById(selected); return !!a && a.online && a.role !== "secretariat"; },
+    holder: () => !!agentById(selected)?.holder,
+    take: () => liveCall("control.take", null),
+  });
   initScreen(async (a) => {
     if (!selected) return { code: "LINK" };
     const r = await go().CtrlCall(selected, "screen.shot", a);
@@ -546,7 +583,7 @@ function initController() {
   $("gotoNum").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("bGoto").click(); } });
   // Clicker keys: arrows, PageUp/PageDown, B, Esc, F5.
   document.addEventListener("keydown", (e) => {
-    if (!selected || $("paneFiles").hidden === false || e.target.matches("input,select,textarea") || document.querySelector("dialog[open]")) return;
+    if (!selected || liveActive() && !$("paneScreen").hidden || $("paneFiles").hidden === false || e.target.matches("input,select,textarea") || document.querySelector("dialog[open]")) return;
     const map = { ArrowRight: "pres.next", PageDown: "pres.next", " ": "pres.next", ArrowLeft: "pres.prev", PageUp: "pres.prev", Escape: "pres.end", F5: "pres.start" };
     if (e.key === " " && agentById(selected)?.state?.kind === "video") { e.preventDefault(); cmd("pres.media", { act: "toggle" })(); }
     else if (map[e.key]) { e.preventDefault(); cmd(map[e.key])(); }
@@ -640,7 +677,7 @@ function select(id) {
 
 function renderPanel() {
   const a = agentById(selected);
-  if (!a) { $("agentPanel").hidden = true; selected = null; return; }
+  if (!a) { $("agentPanel").hidden = true; selected = null; liveState("", null); return; }
   const s = a.state || {};
   $("pName").textContent = a.name;
   $("pInfo").innerHTML = `${esc(T("role_" + a.role))} · ${a.online ? `<span class="status ok">${esc(T("online"))}</span>` : `<span class="status err">${esc(T("offline"))}</span>`}` +
@@ -661,6 +698,7 @@ function renderPanel() {
   document.querySelectorAll("#panePres .pad button").forEach((b) => (b.disabled = !a.online || !a.holder));
   $("bBlack").textContent = s.status === "black" ? T("unblack") : T("black");
   updatePreview({ ...s, file: s.file ? a.id + "/" + s.file : "" }, canPres && a.online);
+  liveState(a.id, a.online ? s : null);
 }
 
 function tab(which) {
@@ -670,7 +708,7 @@ function tab(which) {
   $("panePres").hidden = which !== "pres";
   $("paneFiles").hidden = which !== "files";
   $("paneScreen").hidden = which !== "screen";
-  showScreen(which === "screen");
+  showScreen(which === "screen" && !liveShown(which === "screen"));
 }
 
 function cmdMsg(text) {

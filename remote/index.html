@@ -238,14 +238,56 @@
         </div>
       </section>
       <section id="paneScreen" hidden>
-        <div class="toolbar">
-          <label class="small muted"><span data-i18n="fps"></span> <select id="scrFps"><option value="2">2</option><option value="3">3</option><option value="5">5</option></select></label>
-          <select id="scrDisplay" hidden></select>
-          <span id="scrInfo" class="small muted num"></span>
+        <div id="liveBar" class="toolbar">
+          <button id="btnLive" class="btn primary" type="button" data-i18n="liveAsk" hidden></button>
+          <button id="btnLiveEnd" class="btn" type="button" data-i18n="liveEnd" hidden></button>
+          <span id="liveStatus" class="small" aria-live="polite" hidden></span>
         </div>
-        <div class="screen"><img id="scrImg" alt="" hidden></div>
-        <div id="scrMsg" class="msg err" hidden></div>
-        <p class="small muted" data-i18n="screenNote" style="margin-top:8px"></p>
+        <div id="liveTools" class="toolbar" hidden>
+          <button id="btnLiveFull" class="btn ghost" type="button" data-i18n="liveFullscreen"></button>
+          <label class="small"><input id="liveTrackpad" type="checkbox"> <span data-i18n="liveTrackpad"></span></label>
+          <select id="liveDisplay" hidden></select>
+          <span id="liveInfo" class="small muted num"></span>
+        </div>
+        <div id="liveWrap" class="live" hidden>
+          <canvas id="liveCanvas" tabindex="0" data-i18n-title="liveNote"></canvas>
+          <span id="liveDot" class="live-dot" aria-hidden="true" hidden></span>
+          <div id="livePaused" class="live-paused" hidden><span aria-hidden="true">⏸</span> <span data-i18n="livePaused"></span></div>
+        </div>
+        <div id="liveInput" hidden>
+          <div id="liveKeys" class="live-keys" role="group" data-i18n-title="liveKeysLabel">
+            <button type="button" class="btn ghost" data-k="Escape">Esc</button>
+            <button type="button" class="btn ghost" data-k="Tab">Tab</button>
+            <button type="button" class="btn ghost" data-k="Enter">Enter</button>
+            <button type="button" class="btn ghost" data-k="Backspace">⌫</button>
+            <button type="button" class="btn ghost" data-k="Delete">Del</button>
+            <button type="button" class="btn ghost" data-k="ArrowLeft" aria-label="←">←</button>
+            <button type="button" class="btn ghost" data-k="ArrowUp" aria-label="↑">↑</button>
+            <button type="button" class="btn ghost" data-k="ArrowDown" aria-label="↓">↓</button>
+            <button type="button" class="btn ghost" data-k="ArrowRight" aria-label="→">→</button>
+            <button type="button" class="btn ghost" data-k="F5">F5</button>
+            <button type="button" class="btn ghost" data-k="MetaLeft">Win/⌘</button>
+            <button type="button" class="btn ghost" data-k="AltLeft+Tab">Alt+Tab</button>
+            <button type="button" class="btn ghost" data-k="ControlLeft+KeyC">Ctrl+C</button>
+            <button type="button" class="btn ghost" data-k="ControlLeft+KeyV">Ctrl+V</button>
+            <button type="button" class="btn ghost" data-k="ControlLeft+KeyZ">Ctrl+Z</button>
+          </div>
+          <div class="row live-text">
+            <input id="liveText" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" data-i18n-placeholder="liveText">
+            <button id="liveTextSend" class="btn" type="button" data-i18n="liveTextSend"></button>
+          </div>
+          <p class="small muted" data-i18n="liveNote"></p>
+        </div>
+        <div id="scrLiveHide">
+          <div class="toolbar">
+            <label class="small muted"><span data-i18n="fps"></span> <select id="scrFps"><option value="2">2</option><option value="3">3</option><option value="5">5</option></select></label>
+            <select id="scrDisplay" hidden></select>
+            <span id="scrInfo" class="small muted num"></span>
+          </div>
+          <div class="screen"><img id="scrImg" alt="" hidden></div>
+          <div id="scrMsg" class="msg err" hidden></div>
+          <p class="small muted" data-i18n="screenNote" style="margin-top:8px"></p>
+        </div>
       </section>
       <section id="paneFiles" hidden>
         <div class="toolbar">

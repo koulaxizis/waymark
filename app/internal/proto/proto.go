@@ -71,6 +71,15 @@ const (
 	// found in the folder for this user, or relink missing videos in a copy
 	// named "name (Waymark).pptx". The speaker's file is never changed.
 	CmdFileFix = "file.fix"
+	// Full control (0.3, Proposal 19). The holder asks with remote.ask; the
+	// presenter answers on the Agent each time (Allow, View only, No). Then
+	// remote.frame pulls the live picture, one answer per request, and
+	// remote.input sends mouse and keys (only after Allow). remote.end, the
+	// presenter's Stop button and Ctrl+Alt+Q end it.
+	CmdRemoteAsk   = "remote.ask"
+	CmdRemoteFrame = "remote.frame"
+	CmdRemoteInput = "remote.input"
+	CmdRemoteEnd   = "remote.end"
 )
 
 // Error codes. The Controller shows each one as a sentence and what to do.
@@ -93,6 +102,9 @@ const (
 	ErrIO           = "IO"
 	ErrVersion      = "VERSION"
 	ErrScreenOff    = "SCREEN_OFF" // the presenter turned screen viewing off
+	ErrRemoteOff    = "REMOTE_OFF" // full control is not allowed in the Agent's settings
+	ErrDenied       = "DENIED"     // the presenter said no, or did not answer in time
+	ErrNoGrant      = "NO_GRANT"   // ask for full control first, or the grant is view only
 )
 
 // Msg is the single envelope for everything on the channel.
@@ -138,8 +150,11 @@ func (r Role) Rank() int {
 // IsPres reports a command that drives the presentation.
 func IsPres(cmd string) bool { return strings.HasPrefix(cmd, "pres.") }
 
+// IsRemote reports a full-control command (0.3).
+func IsRemote(cmd string) bool { return strings.HasPrefix(cmd, "remote.") }
+
 // NeedsHolder reports a command that only the holder of the control key may run.
-func NeedsHolder(cmd string) bool { return IsPres(cmd) }
+func NeedsHolder(cmd string) bool { return IsPres(cmd) || IsRemote(cmd) }
 
 // Allowed is the role table of the Doc ("Ενιαίο μοντέλο με ρόλους"). The Agent
 // checks it on every command, not only the Controller UI.
@@ -150,7 +165,8 @@ func Allowed(r Role, cmd string) bool {
 		return r.Valid() // the secretariat may not rename or delete a file in use; the Agent checks that
 	case CmdFileCheck:
 		return r.Valid()
-	case CmdControlTake, CmdControlFree, CmdSlidePreview, CmdScreenShot, CmdFileFix:
+	case CmdControlTake, CmdControlFree, CmdSlidePreview, CmdScreenShot, CmdFileFix,
+		CmdRemoteAsk, CmdRemoteFrame, CmdRemoteInput, CmdRemoteEnd:
 		return r == RoleOperator || r == RoleSupervisor
 	}
 	if IsPres(cmd) {
@@ -222,6 +238,27 @@ type State struct {
 	// Watching are Controllers that look at this screen now (0.2).
 	Watching []Peer `json:"watching,omitempty"`
 	Folder   string `json:"folder"` // display name of the Agent folder
+	// RemoteOK says the presenter allows requests for full control (0.3);
+	// Remote is the session running now, if any. Every role sees it.
+	RemoteOK bool    `json:"remoteOk,omitempty"`
+	Remote   *Remote `json:"remote,omitempty"`
+}
+
+// Full-control modes (0.3).
+const (
+	RemoteFull = "full" // picture, mouse and keys
+	RemoteView = "view" // the live picture only
+)
+
+// Remote is the full-control session as everyone sees it.
+type Remote struct {
+	By    Peer   `json:"by"`
+	Mode  string `json:"mode"`
+	Since int64  `json:"since"` // Unix seconds
+	// Limit says why a session the presenter allowed in full is view only:
+	// ErrUnsupported (Linux Wayland, no display) or ErrPermission (macOS
+	// Accessibility not given yet).
+	Limit string `json:"limit,omitempty"`
 }
 
 // Entry is one file or folder in a listing. Path is relative to the Agent
@@ -386,6 +423,90 @@ const (
 	ScreenMinGap   = 190 // ms between two pictures for one Controller: 5 fps at most
 )
 
+// FrameArgs asks for the next live picture of one display. Base is the Seq
+// of the last frame the Controller drew in full, 0 for a fresh picture; the
+// Agent then sends only the tiles that changed since Base.
+type FrameArgs struct {
+	Display int    `json:"display,omitempty"`
+	Width   int    `json:"width,omitempty"`
+	Base    uint64 `json:"base,omitempty"`
+}
+
+// Tile is one changed rectangle of a frame, in frame pixels.
+type Tile struct {
+	X     int    `json:"x"`
+	Y     int    `json:"y"`
+	W     int    `json:"w"`
+	H     int    `json:"h"`
+	Image []byte `json:"image"` // JPEG, base64 in JSON
+}
+
+// Frame is one live picture: a whole picture (Key) or the tiles that
+// changed since Base. More says tiles are still left and the Controller
+// should ask again at once. The pointer is drawn by the Controller from
+// CX, CY (0..1 of the display, negative when it is on another display).
+type Frame struct {
+	Seq      uint64  `json:"seq"`
+	Base     uint64  `json:"base"`
+	Key      bool    `json:"key,omitempty"`
+	W        int     `json:"w"`
+	H        int     `json:"h"`
+	Display  int     `json:"display"`
+	Displays int     `json:"displays"`
+	Tiles    []Tile  `json:"tiles,omitempty"`
+	More     bool    `json:"more,omitempty"`
+	CX       float64 `json:"cx"`
+	CY       float64 `json:"cy"`
+	// Paused is true while the presenter's own mouse or keys are in use:
+	// input from the Controller waits (point 10 of Proposal 19).
+	Paused bool   `json:"paused,omitempty"`
+	Mode   string `json:"mode"`
+}
+
+// Input event kinds.
+const (
+	InMove  = "move"  // X, Y: 0..1 of the display
+	InDown  = "down"  // button B down
+	InUp    = "up"    // button B up
+	InWheel = "wheel" // DX, DY in notches, down and right positive
+	InKey   = "key"   // Code (KeyboardEvent.code) down or up
+	InText  = "text"  // Text typed as characters, any layout
+)
+
+// Mouse buttons.
+const (
+	BtnLeft   = 0
+	BtnMiddle = 1
+	BtnRight  = 2
+)
+
+// InputEvent is one mouse or keyboard event from the Controller.
+type InputEvent struct {
+	K    string  `json:"k"`
+	X    float64 `json:"x,omitempty"`
+	Y    float64 `json:"y,omitempty"`
+	B    int     `json:"b,omitempty"`
+	DX   int     `json:"dx,omitempty"`
+	DY   int     `json:"dy,omitempty"`
+	Code string  `json:"code,omitempty"`
+	Down bool    `json:"down,omitempty"`
+	Text string  `json:"text,omitempty"`
+}
+
+// InputArgs is a batch of events for one display, in order.
+type InputArgs struct {
+	Display int          `json:"display,omitempty"`
+	Events  []InputEvent `json:"events"`
+}
+
+// Limits of full control.
+const (
+	InputMaxEvents = 64  // events in one remote.input
+	InputMaxText   = 256 // characters in one text event
+	InputPerSecond = 120 // remote.input messages a second
+	RemoteAskWait  = 30  // seconds the presenter has to answer
+)
+
 // PreviewWidth is the width in pixels of a preview picture.
 const PreviewWidth = 480
 
@@ -395,10 +516,21 @@ type PingArgs struct {
 
 // Event is pushed by the Agent.
 type Event struct {
-	Kind string `json:"kind"` // file.new, control.taken, disconnect
+	Kind string `json:"kind"` // file.new, control.taken, disconnect, remote.ended
 	Path string `json:"path,omitempty"`
 	By   *Peer  `json:"by,omitempty"`
+	// Why full control ended (remote.ended): one of the RemoteEnd... words.
+	Why string `json:"why,omitempty"`
 }
+
+// Why full control ended.
+const (
+	RemoteEndPresenter = "presenter" // the Stop button or Ctrl+Alt+Q on the Agent
+	RemoteEndReleased  = "released"  // the Controller ended it or gave the key back
+	RemoteEndTaken     = "taken"     // another Controller took the key
+	RemoteEndOff       = "off"       // the presenter turned full control off
+	RemoteEndLost      = "lost"      // the link stayed down too long
+)
 
 // ChunkSize is the transfer unit.
 const ChunkSize = 64 << 10

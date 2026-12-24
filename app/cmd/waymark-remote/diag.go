@@ -1,9 +1,14 @@
 package main
 
 import (
+	"fmt"
+	"runtime"
+	"time"
+
 	"github.com/koulaxizis/waymark/app/internal/btlink"
 	"github.com/koulaxizis/waymark/app/internal/diag"
 	"github.com/koulaxizis/waymark/app/internal/pres"
+	"github.com/koulaxizis/waymark/app/internal/remote"
 	"github.com/koulaxizis/waymark/app/internal/screen"
 )
 
@@ -24,6 +29,7 @@ func (a *App) RunDiagnostics() DiagResult {
 		Relay:     a.cfg.RelayURL != "",
 		Update:    a.cfg.UpdateAsked && a.cfg.UpdateCheck,
 		ScreenOff: a.cfg.ScreenOff,
+		RemoteOn:  a.cfg.RemoteOn,
 	}
 	if a.cfg.Mode == "agent" {
 		in.Folder = a.agentFolder()
@@ -39,5 +45,15 @@ func (a *App) RunDiagnostics() DiagResult {
 		return l.Close()
 	}
 	r := diag.Run(in)
+	return DiagResult{Report: r, Text: r.Text()}
+}
+
+// RunRemoteSelfTest checks full control on this computer (0.3): input API,
+// pointer, keys and live picture. It moves the pointer for a moment and
+// puts it back. The result is a report like the diagnostics, for copying.
+func (a *App) RunRemoteSelfTest() DiagResult {
+	r := diag.Report{When: time.Now().Format("2006-01-02 15:04:05 -0700")}
+	r.Lines = append(r.Lines, diag.Line{ID: "app", Status: diag.Info, Detail: fmt.Sprintf("Waymark Remote %s, full control self-test, %s %s", Version, runtime.GOOS, runtime.GOARCH)})
+	r.Lines = append(r.Lines, remote.SelfTest(remote.NewInjector, screen.Grab)...)
 	return DiagResult{Report: r, Text: r.Text()}
 }

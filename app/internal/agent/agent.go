@@ -7,6 +7,7 @@ package agent
 import (
 	"encoding/json"
 	"errors"
+	"image"
 	"io"
 	"runtime"
 	"sort"
@@ -19,6 +20,7 @@ import (
 	"github.com/koulaxizis/waymark/app/internal/pair"
 	"github.com/koulaxizis/waymark/app/internal/pres"
 	"github.com/koulaxizis/waymark/app/internal/proto"
+	"github.com/koulaxizis/waymark/app/internal/remote"
 )
 
 // Timings (Proposal 13): state every 5 s, the Controller pings every 1 s, a
@@ -76,6 +78,17 @@ type Agent struct {
 	screenOn bool
 	shotAt   map[string]time.Time
 	shooting sync.Mutex // one capture at a time: the screen is the same for all
+
+	// Full control (0.3): the presenter's switch, the live capture, the
+	// input API, and the one session running.
+	remoteOn bool
+	grab     func(display int) (image.Image, int, error)
+	newInj   func() (remote.Injector, error)
+	session  *remote.Session
+	asking   bool
+	framing  map[string]bool      // a picture is being made for this peer
+	refused  map[string]time.Time // when the presenter last said no to this peer
+	frameAt  time.Time
 }
 
 // WatchWindow is how long a Controller counts as watching after its last
@@ -121,7 +134,9 @@ type peer struct {
 func New(name, version string, store *files.Store, pm *pres.Manager, ui UI) *Agent {
 	a := &Agent{Name: name, Version: version, store: store, pres: pm, ui: ui,
 		peers: map[string]*peer{}, lostAt: map[string]time.Time{}, wake: make(chan struct{}, 1),
-		drawing: make(chan struct{}, 4), checking: make(chan struct{}, 2), screenOn: true, shotAt: map[string]time.Time{}}
+		drawing: make(chan struct{}, 4), checking: make(chan struct{}, 2), screenOn: true, shotAt: map[string]time.Time{},
+		framing: map[string]bool{}, refused: map[string]time.Time{},
+		newInj: remote.NewInjector}
 	go a.ticker()
 	return a
 }
@@ -280,7 +295,7 @@ func (a *Agent) Pres() *pres.Manager { return a.pres }
 // Connect pairs with a Controller from a typed code and keeps the link up
 // until DisconnectAll or 24 hours.
 func (a *Agent) Connect(code string) error {
-	pr, conn, err := pair.Dial(code, a.Name, a.ui.Prompt)
+	pr, conn, err := pair.Dial(code, a.Name, a.PairingPrompt(a.ui.Prompt))
 	if err != nil {
 		return err
 	}
@@ -694,7 +709,17 @@ func (a *Agent) handle(p *peer, c Link, m proto.Msg) *proto.Msg {
 			a.holder = ""
 		}
 		a.mu.Unlock()
+		a.endRemoteOf(p.info.ID, proto.RemoteEndReleased)
 		a.changed()
+		return ok(m, nil)
+	case proto.CmdRemoteAsk:
+		return a.remoteAsk(p, c, m)
+	case proto.CmdRemoteFrame:
+		return a.remoteFrame(p, c, m)
+	case proto.CmdRemoteInput:
+		return a.remoteInput(p, m)
+	case proto.CmdRemoteEnd:
+		a.endRemoteOf(p.info.ID, proto.RemoteEndReleased)
 		return ok(m, nil)
 	case proto.CmdScreenShot:
 		return a.shot(p, c, m)
@@ -816,6 +841,9 @@ func (a *Agent) take(p *peer, m proto.Msg) *proto.Msg {
 		if prev != nil && prev != p && prev.conn != nil {
 			ev := proto.Event{Kind: "control.taken", By: &p.info}
 			go prev.conn.Send(proto.Msg{V: proto.Version, T: proto.TEvent, Data: mustJSON(ev)})
+		}
+		if prev != nil && prev != p {
+			defer a.endRemoteOf(prev.info.ID, proto.RemoteEndTaken)
 		}
 	default:
 		name := cur.info.Name
@@ -972,6 +1000,12 @@ func (a *Agent) State() proto.State {
 		hi := h.info
 		s.Holder = &hi
 	}
+	s.RemoteOK = a.remoteOn
+	if r := a.session; r != nil {
+		if rp := a.peers[r.PeerID]; rp != nil {
+			s.Remote = r.Remote(rp.info)
+		}
+	}
 	for id, t := range a.shotAt {
 		p := a.peers[id]
 		if p == nil || time.Since(t) > time.Minute {
@@ -1031,6 +1065,7 @@ func (a *Agent) ticker() {
 		if closed {
 			return
 		}
+		a.remoteTick()
 		if l := addrList(); l != a.lastAddrs {
 			a.lastAddrs = l
 			a.mu.Lock()
@@ -1053,6 +1088,7 @@ func (a *Agent) ticker() {
 }
 
 func (a *Agent) drop(id string) {
+	a.endRemoteOf(id, proto.RemoteEndReleased)
 	a.mu.Lock()
 	p := a.peers[id]
 	delete(a.peers, id)

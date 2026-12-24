@@ -59,6 +59,7 @@ func (a *App) startAgent() error {
 	pm := pres.NewManager(openers...)
 	ag := agent.New(name, Version, store, pm, &agentUI{app: a})
 	ag.SetCapture(screen.Capture)
+	ag.SetGrab(screen.Grab)
 	ag.SetDisplays(screen.Displays)
 	ag.SetBT(rtc.BTAddr)
 	btDoorOnce.Do(func() {
@@ -73,6 +74,7 @@ func (a *App) startAgent() error {
 	})
 	a.mu.Lock()
 	ag.AllowScreen(!a.cfg.ScreenOff)
+	ag.AllowRemote(a.cfg.RemoteOn)
 	a.mu.Unlock()
 	a.mu.Lock()
 	a.agent, a.viewer = ag, v
@@ -107,6 +109,7 @@ func (u *agentUI) Prompt(sas, peer string, role proto.Role) (proto.Role, bool) {
 
 func (u *agentUI) State(s proto.State) {
 	keepAwake(s.Status == proto.StatusShowing || s.Status == proto.StatusBlack)
+	u.app.remoteShowing(s.Status == proto.StatusShowing || s.Status == proto.StatusBlack)
 	u.app.emit("agent:state", s)
 }
 

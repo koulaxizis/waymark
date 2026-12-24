@@ -54,6 +54,12 @@
 <main id="agentView" hidden>
   <div class="grid">
     <div class="stack">
+      <div class="card watch" id="remoteBanner" role="status" hidden>
+        <div class="row" style="justify-content:space-between">
+          <span><b id="remoteTitle"></b> <span id="remoteWho"></span> <span class="small muted" data-i18n="remoteKeyHint"></span></span>
+          <button id="btnRemoteStop" class="btn small danger" data-i18n="remoteStop"></button>
+        </div>
+      </div>
       <div class="card watch" id="watchBanner" role="status" hidden>
         <div class="row" style="justify-content:space-between">
           <span><b data-i18n="watchTitle"></b> <span id="watchWho"></span></span>
@@ -96,6 +102,7 @@
         <h2 data-i18n="connected"></h2>
         <div id="peerList" class="stack small"></div>
         <label class="small" style="margin-top:12px;display:flex;gap:8px;align-items:flex-start"><input type="checkbox" id="allowScreen" style="margin-top:2px"><span data-i18n="allowScreen"></span></label>
+        <label class="small" style="margin-top:8px;display:flex;gap:8px;align-items:flex-start"><input type="checkbox" id="allowRemote" style="margin-top:2px"><span data-i18n="allowRemote"></span></label>
       </div>
       <div class="card">
         <h2 data-i18n="folder"></h2>
@@ -236,14 +243,56 @@
           <div id="cmdMsg" class="msg err" hidden></div>
         </section>
         <section id="paneScreen" hidden>
-          <div class="toolbar">
-            <label class="small muted"><span data-i18n="fps"></span> <select id="scrFps"><option value="2">2</option><option value="3">3</option><option value="5">5</option></select></label>
-            <select id="scrDisplay" hidden></select>
-            <span id="scrInfo" class="small muted num"></span>
+          <div id="liveBar" class="toolbar">
+            <button id="btnLive" class="btn primary" type="button" data-i18n="liveAsk" hidden></button>
+            <button id="btnLiveEnd" class="btn" type="button" data-i18n="liveEnd" hidden></button>
+            <span id="liveStatus" class="small" aria-live="polite" hidden></span>
           </div>
-          <div class="screen"><img id="scrImg" alt="" hidden></div>
-          <div id="scrMsg" class="msg err" hidden></div>
-          <p class="small muted" data-i18n="screenNote" style="margin-top:8px"></p>
+          <div id="liveTools" class="toolbar" hidden>
+            <button id="btnLiveFull" class="btn ghost" type="button" data-i18n="liveFullscreen"></button>
+            <label class="small"><input id="liveTrackpad" type="checkbox"> <span data-i18n="liveTrackpad"></span></label>
+            <select id="liveDisplay" hidden></select>
+            <span id="liveInfo" class="small muted num"></span>
+          </div>
+          <div id="liveWrap" class="live" hidden>
+            <canvas id="liveCanvas" tabindex="0" data-i18n-title="liveNote"></canvas>
+            <span id="liveDot" class="live-dot" aria-hidden="true" hidden></span>
+            <div id="livePaused" class="live-paused" hidden><span aria-hidden="true">⏸</span> <span data-i18n="livePaused"></span></div>
+          </div>
+          <div id="liveInput" hidden>
+            <div id="liveKeys" class="live-keys" role="group" data-i18n-title="liveKeysLabel">
+              <button type="button" class="btn ghost" data-k="Escape">Esc</button>
+              <button type="button" class="btn ghost" data-k="Tab">Tab</button>
+              <button type="button" class="btn ghost" data-k="Enter">Enter</button>
+              <button type="button" class="btn ghost" data-k="Backspace">⌫</button>
+              <button type="button" class="btn ghost" data-k="Delete">Del</button>
+              <button type="button" class="btn ghost" data-k="ArrowLeft" aria-label="←">←</button>
+              <button type="button" class="btn ghost" data-k="ArrowUp" aria-label="↑">↑</button>
+              <button type="button" class="btn ghost" data-k="ArrowDown" aria-label="↓">↓</button>
+              <button type="button" class="btn ghost" data-k="ArrowRight" aria-label="→">→</button>
+              <button type="button" class="btn ghost" data-k="F5">F5</button>
+              <button type="button" class="btn ghost" data-k="MetaLeft">Win/⌘</button>
+              <button type="button" class="btn ghost" data-k="AltLeft+Tab">Alt+Tab</button>
+              <button type="button" class="btn ghost" data-k="ControlLeft+KeyC">Ctrl+C</button>
+              <button type="button" class="btn ghost" data-k="ControlLeft+KeyV">Ctrl+V</button>
+              <button type="button" class="btn ghost" data-k="ControlLeft+KeyZ">Ctrl+Z</button>
+            </div>
+            <div class="row live-text">
+              <input id="liveText" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" data-i18n-placeholder="liveText">
+              <button id="liveTextSend" class="btn" type="button" data-i18n="liveTextSend"></button>
+            </div>
+            <p class="small muted" data-i18n="liveNote"></p>
+          </div>
+          <div id="scrLiveHide">
+            <div class="toolbar">
+              <label class="small muted"><span data-i18n="fps"></span> <select id="scrFps"><option value="2">2</option><option value="3">3</option><option value="5">5</option></select></label>
+              <select id="scrDisplay" hidden></select>
+              <span id="scrInfo" class="small muted num"></span>
+            </div>
+            <div class="screen"><img id="scrImg" alt="" hidden></div>
+            <div id="scrMsg" class="msg err" hidden></div>
+            <p class="small muted" data-i18n="screenNote" style="margin-top:8px"></p>
+          </div>
         </section>
         <section id="paneFiles" hidden>
           <div class="toolbar">
@@ -280,6 +329,18 @@
   <div class="row end">
     <button id="btnReject" class="btn danger" data-i18n="reject"></button>
     <button id="btnAccept" class="btn primary" data-i18n="accept"></button>
+  </div>
+</dialog>
+
+<!-- Agent: request for full control, when the notice window cannot show -->
+<dialog id="remoteDlg">
+  <h3 data-i18n="remoteAskTitle"></h3>
+  <p id="remoteAskWho"></p>
+  <p class="small muted" id="remoteAskHint"></p>
+  <div class="row end">
+    <button id="btnRemoteNo" class="btn danger" data-i18n="remoteNo"></button>
+    <button id="btnRemoteView" class="btn" data-i18n="remoteViewOnly"></button>
+    <button id="btnRemoteAllow" class="btn primary" data-i18n="remoteAllow"></button>
   </div>
 </dialog>
 
@@ -326,6 +387,7 @@
   <ul id="diagList" class="checks"></ul>
   <div class="row end">
     <span id="diagMsg" class="small muted" aria-live="polite"></span>
+    <button id="btnDiagRemote" class="btn ghost" data-i18n="diagRemote" data-i18n-title="diagRemoteNote"></button>
     <button id="btnDiagAgain" class="btn ghost" data-i18n="diagAgain"></button>
     <button id="btnDiagCopy" class="btn" data-i18n="diagCopy"></button>
     <button id="btnDiagClose" class="btn primary" data-i18n="close"></button>
