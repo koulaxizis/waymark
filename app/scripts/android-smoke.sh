@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Smoke tests of the Android app in an emulator, for .github/workflows/smoke.yml.
+#   D1  the debug APK installs, starts, stays up 20 s without a crash, and
+#       its page draws (the WebView shows "Waymark").
+#   D2  the app connects to a real Agent on this computer and moves a slide
+#       (e2e TestAndroidApp).
+# Usage: android-smoke.sh <apk> <output folder>   (run from app/)
+set -uo pipefail
+apk=$1
+out=$2
+mkdir -p "$out"
+res=0
+row() { echo "| $1 | $2 |" >>"$out/summary.md"; echo "$1: $2"; }
+printf '## Android smoke tests\n\n| Check | Result |\n| --- | --- |\n' >"$out/summary.md"
+
+adb install -r "$apk" || { row "D1 APK starts" "FAIL: install"; exit 1; }
+adb logcat -c
+adb shell am start -W -n site.waymarked.app/.MainActivity
+sleep 20
+pid=$(adb shell pidof site.waymarked.app | tr -d '\r')
+adb exec-out screencap -p >"$out/D1-start.png"
+adb logcat -d >"$out/D1-logcat.txt"
+adb shell uiautomator dump /sdcard/wm-ui.xml >/dev/null 2>&1 && adb pull /sdcard/wm-ui.xml "$out/D1-ui.xml" >/dev/null 2>&1
+if [ -z "$pid" ]; then
+  row "D1 APK starts" "FAIL: the app is not running after 20 s"; res=1
+elif adb logcat -d -b crash | grep -q site.waymarked.app; then
+  row "D1 APK starts" "FAIL: crash in the log"; res=1
+elif ! grep -q 'Waymark' "$out/D1-ui.xml" 2>/dev/null; then
+  row "D1 APK starts" "FAIL: the page did not draw (no Waymark on screen)"; res=1
+else
+  row "D1 APK starts" "ok: running after 20 s, page on screen, no crash"
+fi
+adb shell am force-stop site.waymarked.app
+
+if WM_ANDROID_OUT="$out" go test -tags browser,emulator -count=1 -run '^TestAndroidApp$' -v ./e2e 2>&1 | tee "$out/D2-test.txt"; then
+  ua=$(grep -o 'WebView: .*' "$out/D2-test.txt" | head -1)
+  row "D2 app connects to an Agent, Next" "ok: same confirmation number, slide 2 / 5 on both sides. ${ua}"
+else
+  row "D2 app connects to an Agent, Next" "FAIL: see D2-test.txt"; res=1
+fi
+[ -n "${GITHUB_STEP_SUMMARY:-}" ] && cat "$out/summary.md" >>"$GITHUB_STEP_SUMMARY"
+exit $res
