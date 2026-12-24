@@ -147,7 +147,7 @@ func New(name, version string, store *files.Store, pm *pres.Manager, ui UI) *Age
 		drawing: make(chan struct{}, 4), checking: make(chan struct{}, 2), screenOn: true, shotAt: map[string]time.Time{},
 		framing: map[string]bool{}, refused: map[string]time.Time{},
 		newInj: remote.NewInjector,
-		prog:   progState{current: -1}, checks: map[string]checkMark{}, queued: map[string]bool{},
+		prog:   progState{current: -1, every: ReadyEvery}, checks: map[string]checkMark{}, queued: map[string]bool{},
 		checkQ: make(chan string, 256), quit: make(chan struct{})}
 	a.loadProg()
 	go a.ticker()

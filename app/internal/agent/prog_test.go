@@ -35,9 +35,10 @@ func rowsOf(t *testing.T, r *proto.Msg) proto.Prog {
 // ready its file is, the check runs by itself, and the programme stays in
 // the folder for the next start.
 func TestProgramme(t *testing.T) {
-	ReadyEvery = 0
-	t.Cleanup(func() { ReadyEvery = 5 * time.Second })
 	a, op, _ := newTestAgent(t, quietUI{}, nil)
+	a.mu.Lock()
+	a.prog.every = 0
+	a.mu.Unlock()
 	root := a.store.Root()
 	os.MkdirAll(filepath.Join(root, "Αίθουσα Α"), 0o755)
 	os.WriteFile(filepath.Join(root, "Αίθουσα Α", "Talk.pdf"), []byte("%PDF-1.4 fake"), 0o644)

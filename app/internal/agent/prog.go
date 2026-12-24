@@ -40,11 +40,12 @@ type progState struct {
 	speakerAt int64
 	ready     *proto.Ready
 	readyAt   time.Time
+	every     time.Duration // how long a count is reused, ReadyEvery
 }
 
 // ReadyEvery is how long a readiness count is reused before the folder is
 // read again.
-var ReadyEvery = 5 * time.Second
+const ReadyEvery = 5 * time.Second
 
 func (a *Agent) progPath() string {
 	return filepath.Join(a.store.Root(), files.InternalDir, progFile)
@@ -69,7 +70,7 @@ func (a *Agent) loadProg() {
 		return
 	}
 	a.mu.Lock()
-	a.prog = progState{items: items, current: -1, rev: saved.Rev}
+	a.prog.items, a.prog.current, a.prog.rev = items, -1, saved.Rev
 	if saved.Current >= 0 && saved.Current < len(items) {
 		a.prog.current = saved.Current
 	}
@@ -378,7 +379,7 @@ func (a *Agent) readySummary() *proto.Ready {
 		a.mu.Unlock()
 		return nil
 	}
-	if time.Since(a.prog.readyAt) < ReadyEvery && a.prog.ready != nil {
+	if time.Since(a.prog.readyAt) < a.prog.every && a.prog.ready != nil {
 		r := *a.prog.ready
 		a.mu.Unlock()
 		return &r
