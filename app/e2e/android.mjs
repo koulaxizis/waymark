@@ -3,7 +3,7 @@
 // Plain CDP (Node's own fetch and WebSocket): Playwright cannot attach to a
 // WebView over CDP.
 // Args: <DevTools URL> <file for the return code>   pair, connect, Next
-//       <DevTools URL> --check                      the page is there
+//       <DevTools URL> --check                      the start screen is there
 import { writeFileSync } from "fs";
 
 const [base, codeFile] = process.argv.slice(2);
@@ -70,13 +70,15 @@ const text = (sel) => js(`(${q(sel)}?.textContent || "").trim()`);
 await send("Runtime.enable");
 const ua = await js("navigator.userAgent");
 log("ua", ua);
-await waitFor(visible("#nameInput"), 30000, "the setup screen");
-
 if (codeFile === "--check") {
+  // Opened from the launcher, with no QR: the start screen.
+  await waitFor(`${visible("#sStart")} || ${visible("#sSetup")}`, 30000, "the start screen");
   const title = await js("document.title");
-  log(JSON.stringify({ Title: title, UA: ua }));
+  const screen = await js(`${visible("#sStart")} ? "start" : "setup"`);
+  log(JSON.stringify({ Title: title, Screen: screen, UA: ua }));
   process.exit(0);
 }
+await waitFor(visible("#nameInput"), 30000, "the setup screen");
 
 await fill("#nameInput", "Emulator");
 await click("#btnSetup");

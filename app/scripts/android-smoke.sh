@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Smoke tests of the Android app in an emulator, for .github/workflows/smoke.yml.
 #   D1  the debug APK installs, starts, stays up 20 s without a crash, and
-#       its page shows the setup screen (checked over the WebView's DevTools).
+#       its page shows the start screen (checked over the WebView's DevTools).
 #   D2  the app connects to a real Agent on this computer and moves a slide
 #       (e2e TestAndroidApp).
 # Usage: android-smoke.sh <apk> <output folder>   (run from app/)
@@ -36,9 +36,9 @@ if [ -z "$pid" ]; then
 elif adb logcat -d -b crash | grep -q site.waymarked.app; then
   row "D1 APK starts" "FAIL: crash in the log"; res=1
 elif ! echo "$page" | grep -q '"Title"'; then
-  row "D1 APK starts" "FAIL: the setup screen of the page did not appear"; res=1
+  row "D1 APK starts" "FAIL: the start screen of the page did not appear"; res=1
 else
-  row "D1 APK starts" "ok: running after 20 s, setup screen shown, no crash"
+  row "D1 APK starts" "ok: running after 20 s, start screen shown, no crash"
 fi
 # What the log needs when something above failed: no artifact is needed to see it.
 if [ $res -ne 0 ]; then
