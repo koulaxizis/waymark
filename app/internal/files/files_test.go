@@ -182,3 +182,44 @@ func TestListHidesOfficeLockFiles(t *testing.T) {
 		t.Fatalf("list %+v %v", l, err)
 	}
 }
+
+// TestDoneAnswerLost: the upload finished but its answer was lost, and the
+// Controller sends the same file again. It must find the file it already
+// has, not store a second copy " (2)" (seen in CI as a third picture).
+func TestDoneAnswerLost(t *testing.T) {
+	s := newStore(t)
+	body := []byte("picture")
+	offer := proto.OfferArgs{Path: "pics/2.png", Size: int64(len(body)), SHA256: sum(body)}
+	r, _ := s.Offer(offer)
+	s.Chunk(proto.ChunkArgs{ID: r.ID, Data: body})
+	if final, err := s.Done(r.ID); err != nil || final != "pics/2.png" {
+		t.Fatalf("done %q %v", final, err)
+	}
+	// Again: nothing left to send, and done gives the same name.
+	r2, err := s.Offer(offer)
+	if err != nil || r2.ID != r.ID || r2.Offset != offer.Size || r2.Path != "pics/2.png" {
+		t.Fatalf("offer again %+v %v", r2, err)
+	}
+	final, again, err := s.Finish(r.ID)
+	if err != nil || !again || final != "pics/2.png" {
+		t.Fatalf("done again %q %v %v", final, again, err)
+	}
+	l, _ := s.List()
+	if n := len(l); n != 2 { // pics, pics/2.png
+		t.Fatalf("list after the resend: %+v", l)
+	}
+	// Deleted since: a new upload starts from zero and stores the file.
+	os.Remove(filepath.Join(s.Root(), "pics", "2.png"))
+	r3, err := s.Offer(offer)
+	if err != nil || r3.Offset != 0 {
+		t.Fatalf("offer after delete %+v %v", r3, err)
+	}
+	s.Chunk(proto.ChunkArgs{ID: r3.ID, Data: body})
+	if final, again, err := s.Finish(r3.ID); err != nil || again || final != "pics/2.png" {
+		t.Fatalf("done after delete %q %v %v", final, again, err)
+	}
+	// An unknown transfer still fails.
+	if _, err := s.Done("0123456789abcdef"); CodeOf(err) != proto.ErrNotFound {
+		t.Fatalf("unknown id: %v", err)
+	}
+}
