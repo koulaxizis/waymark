@@ -2,6 +2,20 @@
 
 All notable changes to Waymark Remote. Versions follow `MAJOR.MINOR.PATCH`.
 
+## 0.3.0-beta.1
+
+Waymark Remote can now take full control of the presenter's computer from the Controller: the live screen, the mouse and the keyboard. It is meant for the moments a remote clicker is not enough: a dialog box on the speaker's laptop, a video that needs a click, a file in the wrong place. It is experimental in this beta.
+
+How it works: the presenter turns on "Allow requests for full control" in the Agent (it is off by default). An operator or supervisor who holds the control key opens the Screen tab and presses "Full control"; the presenter is asked every time and can answer Allow, View only or No. While someone has control, a small window stays on top of everything, the slide show included, with who has control and a Stop button; Ctrl+Alt+Q (Ctrl+Option+Q on a Mac) stops it too. If the presenter moves the mouse or types, remote input waits. Letters are sent as text, so Greek typed on the Controller arrives as Greek whatever the laptop's keyboard layout. On a phone, a trackpad mode, a bar of special keys and a text box help. While someone has control, nobody new can connect to the Agent.
+
+Settings → Diagnostics has a "Full control self-test" that checks this computer: the pointer moves for a moment and comes back.
+
+Limits: on Linux it needs X11 (Wayland gives the live picture only); on macOS it needs the Accessibility permission; on Windows it cannot type into administrator windows, UAC prompts or the lock screen, by Windows' design. Agent Lite has no full control.
+
+Tested on real devices: Windows 10 Pro (mouse, keyboard and Greek text into a test window, local account without raised rights). Tested in CI only: the Windows desktop of GitHub's runners, Linux X11 with Greek text, the browser Controller against a real Agent. Not yet tested: macOS on a real Mac (it builds but has never run), two physical computers, display scaling above 100%, a Standard user or a Microsoft account on a real PC, a phone's touch screen.
+
+Something not working, or an idea? Open an issue on GitHub and paste Settings → Diagnostics → Copy text (and the self-test); it holds no names, addresses or keys.
+
 ## 0.3.0 (unreleased): full control
 
 Full control of the presenter's computer from the Controller: live screen, mouse and keyboard (Proposal 19, wave 0.3a, approved by Chris on 2026-12-23).
