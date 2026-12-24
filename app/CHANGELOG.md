@@ -2,6 +2,16 @@
 
 All notable changes to Waymark Remote. Versions follow `MAJOR.MINOR.PATCH`.
 
+## 0.3.0-beta.3
+
+A small fix to the 0.3.0-beta.2 beta.
+
+- File uploads: when the network dropped at the very end of an upload, the file could arrive twice, the second time as "name (2)". The Agent and Agent Lite now recognise an upload they have just finished (for 10 minutes) and keep only one copy.
+
+Tested here: unit tests of the Agent's file store and the Agent Lite page in headless Chromium, with the same picture sent twice over a link that drops. Not yet tested on real devices. Everything in 0.3.0-beta.2 and 0.3.0-beta.1 still applies.
+
+Something not working, or an idea? Open an issue on GitHub and paste Settings → Diagnostics → Copy text; it holds no names, addresses or keys.
+
 ## 0.3.0-beta.2
 
 This beta adds tools for conferences with several rooms and a secretariat, and makes the browser parts more complete.
