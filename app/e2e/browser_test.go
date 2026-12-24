@@ -42,6 +42,15 @@ type fakeDriver struct {
 	mu    sync.Mutex
 	slide int
 	state string
+	laser []proto.PointerArgs // what the laser did (Β3)
+}
+
+// Pointer keeps the laser moves.
+func (f *fakeDriver) Pointer(a proto.PointerArgs) error {
+	f.mu.Lock()
+	f.laser = append(f.laser, a)
+	f.mu.Unlock()
+	return nil
 }
 
 func (f *fakeDriver) Name() string { return "viewer" }
@@ -189,8 +198,12 @@ func TestBrowserController(t *testing.T) {
 	big := make([]byte, 300<<10+123)
 	rand.Read(big)
 	os.WriteFile(filepath.Join(dir, "big.bin"), big, 0o644)
+	var drv *fakeDriver
 	pm := pres.NewManager(pres.Opener{Name: "viewer", Exts: []string{".pdf"}, Open: func(string) (pres.Driver, error) {
-		return &fakeDriver{state: proto.StatusOpen, slide: 1}, nil
+		if drv == nil { // the programme opens talk.pdf again: keep where it is
+			drv = &fakeDriver{state: proto.StatusOpen, slide: 1}
+		}
+		return drv, nil
 	}})
 	u := &ui{t: t}
 	ag := agent.New("Test laptop", "0.1.0-test", store, pm, u)
@@ -267,7 +280,8 @@ func TestBrowserController(t *testing.T) {
 	var res struct {
 		SAS, Slide, Resumed, Relayed, DownloadSHA string
 		Notes, RelayNotes, Timer, Screen, Check   string
-		Bluetooth, Live, LiveEnd                  string
+		Bluetooth, Live, LiveEnd, Msg             string
+		Ready, Speaker, TimerMin, Offline         string
 	}
 	lines := strings.Split(strings.TrimSpace(stdout.String()), "\n")
 	if err := json.Unmarshal([]byte(lines[len(lines)-1]), &res); err != nil {
@@ -305,6 +319,36 @@ func TestBrowserController(t *testing.T) {
 	}
 	if res.LiveEnd == "" {
 		t.Errorf("full control did not end on the page")
+	}
+	if res.Ready != "ok,missing" && res.Ready != "warn,missing" {
+		t.Errorf("readiness: %q", res.Ready)
+	}
+	if !strings.Contains(res.Speaker, "Μαρία Π.") || !strings.Contains(res.Speaker, "Άνοιγμα; καλωσόρισμα") || res.TimerMin != "15" {
+		t.Errorf("next speaker: %q, timer %q", res.Speaker, res.TimerMin)
+	}
+	if res.Offline == "" {
+		t.Errorf("the page did not load without the network")
+	}
+	if res.Msg != "Ο επόμενος ομιλητής είναι έτοιμος" {
+		t.Errorf("message: %q", res.Msg)
+	}
+	// The laser went on, moved left to right and went off.
+	drv.mu.Lock()
+	laser := append([]proto.PointerArgs(nil), drv.laser...)
+	drv.mu.Unlock()
+	t.Logf("laser: %+v", laser)
+	if len(laser) < 2 || !laser[0].On || laser[0].X > 0.4 || laser[len(laser)-1].On {
+		t.Errorf("laser moves: %+v", laser)
+	} else {
+		far := 0.0
+		for _, l := range laser {
+			if l.On {
+				far = max(far, l.X)
+			}
+		}
+		if far < laser[0].X+0.2 {
+			t.Errorf("the laser did not move right: %+v", laser)
+		}
 	}
 	got := in.all()
 	t.Logf("input:\n%s", got)

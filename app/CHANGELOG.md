@@ -2,6 +2,23 @@
 
 All notable changes to Waymark Remote. Versions follow `MAJOR.MINOR.PATCH`.
 
+## 0.3.0-beta.2
+
+This beta adds tools for conferences with several rooms and a secretariat, and makes the browser parts more complete.
+
+- Event programme: each room's laptop keeps a list of talks (time, speaker, title, file, minutes) in its own folder. The secretariat writes it in the new Programme tab, pastes it from a spreadsheet or imports a CSV file (Greek from Excel works too). The operator presses "Next speaker": that speaker's file opens and the talk timer is set to their minutes.
+- Readiness: next to each talk the Programme tab says whether its file has arrived and whether it passed the check (Ready, With warnings, Problem, Missing), always with an icon and a word. The desktop Controller shows the count for each room in its list, for example "Programme: 4 of 6 ready · 2 missing".
+- Every presentation that arrives is checked by itself in the background, and the file list shows the result next to the file.
+- Laser pointer: the operator holds a finger (or the mouse) on the slide picture and a red dot follows it on the presenter's screen. It works in Waymark's own viewer (PDF, pictures, video); PowerPoint and Impress keep their own pointer.
+- Messages: the operator, the secretariat and the supervisor of a laptop can send each other short messages ("the next speaker is here"). They are not kept anywhere: the laptop passes them on and forgets them, and each page forgets them when it closes.
+- Agent Lite (the Agent that is only a Chrome or Edge page) now shows pictures, a folder of pictures one by one, and MP4 or WebM videos with play, pause and volume from the Controller.
+- The browser Controller (waymarked.site/remote/) opens again without the internet once it has been opened once, which helps on venue networks that reach the laptop but not the internet. It keeps only its own page files.
+- Bluetooth on macOS: a Mac can now be the Controller's or the Agent's end of the Bluetooth link, and the Android app's way in, as on Windows and Linux. macOS asks once for permission to use Bluetooth. This part is built and checked by our tests but has never run on a real Mac: treat it as untested.
+
+Tested here: unit and fuzz tests of the new commands, the whole programme on an Agent (CSV, readiness, automatic check, Next speaker, a restart), and the browser Controller and Agent Lite in headless Chromium against a real Agent (laser, messages, programme, pictures, a WebM video, reload without the network). Not yet tested on real devices: the laser on a phone's touch screen, messages between two real devices, a CSV saved by a real Excel, MP4 in Agent Lite on Windows, the offline reload on the Xiaomi phone, and Bluetooth on macOS (never run on a Mac). Everything in 0.3.0-beta.1 about full control still applies.
+
+Something not working, or an idea? Open an issue on GitHub and paste Settings → Diagnostics → Copy text; it holds no names, addresses or keys.
+
 ## 0.3.0-beta.1
 
 Waymark Remote can now take full control of the presenter's computer from the Controller: the live screen, the mouse and the keyboard. It is meant for the moments a remote clicker is not enough: a dialog box on the speaker's laptop, a video that needs a click, a file in the wrong place. It is experimental in this beta.
@@ -31,7 +48,18 @@ Full control of the presenter's computer from the Controller: live screen, mouse
 - Input and pictures are never sent again after a lost link, so a reconnect does not press keys the operator no longer means.
 - Diagnostics has a "Full control self-test": it opens the input API, moves the pointer for a moment and puts it back, sends a key no keyboard has (F24) and measures the live picture.
 
-Tested here: unit and fuzz tests of the protocol, picture encoder and input checks, the whole Agent against fake input, real injection into an X server (Xvfb) with Greek text, and the browser Controller in headless Chromium against a real Agent (ask, live picture, click, typing, Ctrl+C, Greek text, right click, end). Not tested on real hardware yet: Windows desktop (CI only), macOS (the code is compiled by CI but never run), two physical computers, the Xiaomi phone.
+Wave 0.3b (Proposal 19, approved by Chris on 2026-12-23):
+
+- Laser pointer (Β3): new command `pres.pointer` {x, y, on} for the holder, x and y from 0 to 1 across the slide. The built-in viewer draws a dot over the page, picture or video, allowing for its shape inside the screen; other drivers answer UNSUPPORTED. The Controller sends at most one move every 50 ms and always the release. Pointer moves, like full-control input, are never sent again after a lost link (`proto.Fleeting`).
+- Messages (Β6): new command `msg.send` {text} for every role. The Agent checks the text (1 to 500 characters, no control or direction characters except new lines), allows 30 a minute per Controller, and passes it on as an event `msg` with who sent it and when. It keeps no copy and logs only that a message went by. Pages keep the last 100 in memory.
+- Programme (11): new commands `prog.get` and `prog.set` for every role and `pres.speaker` {index} for the holder. The programme is kept in `.waymark/programme.json` in the Agent folder (at most 300 talks; times HH:MM on the 24-hour clock; minutes 0 to 600; text up to 200 characters). A row's file is found by its path or else by its name anywhere in the folder, newest version first. `pres.speaker` opens the file and records the talk; Controllers set the timer to its minutes when it changes. The state carries the talk now (`speaker`).
+- Readiness (Β5): each programme row has `ready`: nofile, missing, checking, ok, warn or bad. The state carries the counts (`ready`), read again from the folder at most every 5 seconds.
+- Automatic check (12): a file that arrives, and every file the programme names, is checked once per version (size and time) in the background, one at a time; the result is an event `file.checked` and the field `check` of the file list. Results stay in memory only.
+- Agent Lite: pictures, folders of pictures (name order, at most 1000), MP4/M4V/WebM with `pres.media`, the laser; `prog.get` answers an empty programme and `msg.send` is unsupported (one Controller only).
+- Bluetooth on macOS (0.3c, Chris's choice of 2026-12-23 to ship it untested): RFCOMM through IOBluetooth. Listen publishes a serial-port service record (macOS takes RFCOMM only for one) and reads back its channel; Dial opens the channel asynchronously. IOBluetooth runs on the main run loop; data waits in a buffer on the Go side (at most 16 MB, then the link is dropped) and writes go out one MTU at a time, Write returning when the stack has taken all of it. The app's Info.plist now has NSBluetoothAlwaysUsageDescription; a build without it (test binaries) reports no Bluetooth instead of being ended by macOS. Built and vetted on the macOS CI runner, never run on a Mac.
+- Browser Controller: a service worker keeps the page's own files and serves them when the site does not answer within 4 seconds. It touches no other request, and is not used in the Android app.
+
+Tested here (0.3a): unit and fuzz tests of the protocol, picture encoder and input checks, the whole Agent against fake input, real injection into an X server (Xvfb) with Greek text, and the browser Controller in headless Chromium against a real Agent (ask, live picture, click, typing, Ctrl+C, Greek text, right click, end). Not tested on real hardware yet: Windows desktop (CI only), macOS (the code is compiled by CI but never run), two physical computers, the Xiaomi phone.
 
 ## 0.2.3-beta.1
 

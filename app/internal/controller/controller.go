@@ -108,9 +108,9 @@ type pend struct {
 }
 
 // keepsOverLoss tells which pending commands wait for the next link.
-// Full control input and pictures never wait: input sent again on a new
-// link would press keys the operator no longer means.
-func (p *pend) keepsOverLoss() bool { return p.msg.Seq > 0 && !proto.IsRemote(p.msg.Cmd) }
+// Full control input, pictures and pointer moves never wait: sent again on
+// a new link they would press keys or point where the operator no longer means.
+func (p *pend) keepsOverLoss() bool { return p.msg.Seq > 0 && !proto.Fleeting(p.msg.Cmd) }
 
 // dropPending fails the commands that cannot wait, or all of them, and
 // remembers when the rest started waiting. Call with a.mu held.

@@ -73,6 +73,39 @@ try {
   await page.click("#bCheck");
   await page.waitForFunction(() => document.querySelectorAll("#chkList li").length > 0, null, { timeout: 15000 });
   const check = String(await page.evaluate(() => document.querySelectorAll("#chkList li.lv-ok").length));
+  // The laser (Β3): hold a finger on the slide, move it, let go.
+  await page.waitForSelector("#pvLaser:not([disabled])", { timeout: 10000 });
+  await page.click("#pvLaser");
+  const lb = await page.locator("#pvNow").boundingBox();
+  await page.mouse.move(lb.x + lb.width * 0.25, lb.y + lb.height * 0.5);
+  await page.mouse.down();
+  await page.mouse.move(lb.x + lb.width * 0.75, lb.y + lb.height * 0.5, { steps: 5 });
+  await page.mouse.up();
+  await page.click("#pvLaser");
+  // A short message (Β6) comes back from the Agent, marked as mine.
+  await page.click("#msgBox summary");
+  await page.fill("#msgText", "Ο επόμενος ομιλητής είναι έτοιμος");
+  await page.click("#msgSend");
+  await page.waitForFunction(() => /έτοιμος/.test(document.querySelector("#msgList li.mine")?.textContent || ""), null, { timeout: 10000 });
+  const msg = (await page.textContent("#msgList li.mine .text")).trim();
+  await page.click("#msgBox summary");
+  // The programme (11) with how ready each file is (Β5); the PDF that is
+  // already there is checked by itself (12); Next speaker sets the timer.
+  await page.click("#tabProg");
+  await page.click("#progEdit");
+  await page.fill("#progText", 'Ώρα;Ομιλητής;Θέμα;Αρχείο;Λεπτά\n09:00;Μαρία Π.;"Άνοιγμα; καλωσόρισμα";talk.pdf;15\n9.20;Γιώργος Κ.;;missing.pptx;20\n');
+  await page.click("#progSave");
+  await page.waitForFunction(() => {
+    const r = [...document.querySelectorAll("#progRows [data-ready]")].map((e) => e.dataset.ready);
+    return r.length === 2 && r[0] !== "checking";
+  }, null, { timeout: 20000 });
+  const ready = await page.evaluate(() => [...document.querySelectorAll("#progRows [data-ready]")].map((e) => e.dataset.ready).join(","));
+  await shot("5d-programme");
+  await page.click("#progNext");
+  await page.waitForFunction(() => document.querySelector("#progRows tr.now") && document.getElementById("tMin").value === "15", null, { timeout: 10000 });
+  const speaker = (await page.textContent("#progNow")).trim();
+  const timerMin = await page.inputValue("#tMin");
+  await page.click("#tabPres");
   await shot("5-pres");
   // The Agent's screen, as snapshots (0.2).
   await page.click("#tabScreen");
@@ -91,6 +124,7 @@ try {
     return d[2] > 80 && d[3] === 255;
   });
   if (!painted) throw new Error("the live picture was not drawn");
+  await page.locator("#liveCanvas").scrollIntoViewIfNeeded();
   const box = await page.locator("#liveCanvas").boundingBox();
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   await page.keyboard.type("Hi 1!");
@@ -184,7 +218,14 @@ try {
     bt = await page.textContent("#cSlide");
     await shot("8-bluetooth");
   }
-  log(JSON.stringify({ SAS: sas, Slide: slide, Resumed: resumed, Relayed: relayed, Notes: notes, RelayNotes: relayNotes, Timer: timer, Screen: screen, Check: check, Bluetooth: bt, Live: live, LiveEnd: liveEnd }));
+  // No internet at all: the page still loads from the files it kept (0.3b).
+  await page.waitForFunction(() => navigator.serviceWorker && navigator.serviceWorker.controller, null, { timeout: 15000 });
+  await ctx.setOffline(true);
+  await page.reload();
+  await page.waitForFunction(() => document.getElementById("topStatus") && document.querySelector("[data-i18n]")?.textContent, null, { timeout: 15000 });
+  const offline = (await page.title()) || "loaded";
+  await ctx.setOffline(false);
+  log(JSON.stringify({ SAS: sas, Slide: slide, Resumed: resumed, Relayed: relayed, Notes: notes, RelayNotes: relayNotes, Timer: timer, Screen: screen, Check: check, Bluetooth: bt, Live: live, LiveEnd: liveEnd, Msg: msg, Ready: ready, Speaker: speaker, TimerMin: timerMin, Offline: offline }));
 } finally {
   await browser.close();
 }

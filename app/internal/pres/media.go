@@ -210,3 +210,23 @@ func (v *sysVideo) Status() Status {
 	defer v.mu.Unlock()
 	return Status{State: v.state, Kind: proto.KindVideo, Media: &proto.Media{Playing: v.playing}}
 }
+
+// PointerDriver shows a laser dot on the slide (Β3, 0.3b). Only the
+// built-in viewer has one: PowerPoint and Impress keep their own pointer.
+type PointerDriver interface {
+	Pointer(a proto.PointerArgs) error
+}
+
+// Pointer moves the laser dot on what is showing.
+func (m *Manager) Pointer(a proto.PointerArgs) error {
+	if a.X < 0 || a.X > 1 || a.Y < 0 || a.Y > 1 || a.X != a.X || a.Y != a.Y {
+		return Errf(proto.ErrBadRequest, "the pointer goes from 0 to 1 across the slide")
+	}
+	return m.do(func(d Driver) error {
+		pd, ok := d.(PointerDriver)
+		if !ok {
+			return Errf(proto.ErrUnsupported, "the laser pointer works in Waymark's own viewer (PDF, pictures, video)")
+		}
+		return pd.Pointer(a)
+	})
+}

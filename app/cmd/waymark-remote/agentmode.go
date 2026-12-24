@@ -438,6 +438,18 @@ func (v *viewer) Media(a proto.MediaArgs) error {
 	return nil
 }
 
+// Pointer shows the laser dot from the Controller on the slide (Β3).
+func (v *viewer) Pointer(a proto.PointerArgs) error {
+	v.mu.Lock()
+	shown := v.shown
+	v.mu.Unlock()
+	if !shown {
+		return pres.Errf(proto.ErrBadRequest, "the slide show is not running; press Start")
+	}
+	v.app.emit("viewer:pointer", a)
+	return nil
+}
+
 func (v *viewer) Black(on bool) error {
 	if err := v.cmd("black", on); err != nil {
 		return err

@@ -54,6 +54,9 @@ func CodeOf(err error) string {
 // internalDir holds partial uploads. It never shows in listings.
 const internalDir = ".waymark"
 
+// InternalDir is the hidden folder of Waymark's own files (the programme).
+const InternalDir = internalDir
+
 // MaxEntries caps a listing so a huge folder cannot stall the channel.
 const MaxEntries = 5000
 

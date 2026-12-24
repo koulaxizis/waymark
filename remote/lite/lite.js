@@ -1,6 +1,7 @@
 // Waymark Agent Lite (0.2): an Agent that is only a page in Chrome or Edge,
 // for a laptop where no program may run. It holds a folder the presenter
-// picks and shows PDFs full screen; the Controller drives it like any Agent.
+// picks and shows PDFs, pictures (a folder of them, one by one) and mp4 or
+// webm videos full screen; the Controller drives it like any Agent.
 //
 // A page cannot listen or open TCP, so it reaches the Controller over the
 // relay: the Lite code (16 characters, 80 bits) is stretched with PBKDF2
@@ -69,7 +70,7 @@ const L = {
     folderNone: "Κανένας φάκελος ακόμα: χωρίς αυτόν δεν γίνεται μεταφορά αρχείων.",
     folderDenied: "Ο browser δεν έδωσε άδεια για τον φάκελο.",
     showTitle: "Παρουσίαση",
-    showLead: "Ανοίγουν αρχεία PDF. Για πλήρη οθόνη πάτα F11 σε αυτό το παράθυρο. Άφησε την καρτέλα ανοιχτή και μπροστά.",
+    showLead: "Ανοίγουν PDF, εικόνες (και φάκελος εικόνων) και βίντεο mp4/webm. Για πλήρη οθόνη πάτα F11 σε αυτό το παράθυρο. Άφησε την καρτέλα ανοιχτή και μπροστά.",
     fsHint: "F11: πλήρης οθόνη · Esc: τέλος",
     forget: "Αποσύνδεση και διαγραφή κλειδιού",
     privacy: "Απόρρητο",
@@ -110,7 +111,7 @@ const L = {
     folderNone: "No folder yet: files cannot be sent without one.",
     folderDenied: "The browser did not allow the folder.",
     showTitle: "Presentation",
-    showLead: "PDF files open. For full screen press F11 in this window. Keep the tab open and in front.",
+    showLead: "PDFs, pictures (a folder of them too) and mp4/webm videos open. For full screen press F11 in this window. Keep the tab open and in front.",
     fsHint: "F11: full screen · Esc: end",
     forget: "Disconnect and delete the key",
     privacy: "Privacy",
@@ -541,7 +542,7 @@ const fail = (m, code, err) => ({ v: VERSION, t: "error", id: m.id, cmd: m.cmd, 
 class WErr extends Error { constructor(code, msg) { super(msg); this.code = code; } }
 
 function allowed(role, cmd) {
-  if (["ping", "state.get", "file.list", "file.offer", "file.chunk", "file.done", "file.get", "file.mkdir", "file.rename", "file.delete", "file.check"].includes(cmd)) return !!RANK[role];
+  if (["ping", "state.get", "file.list", "file.offer", "file.chunk", "file.done", "file.get", "file.mkdir", "file.rename", "file.delete", "file.check", "msg.send", "prog.get", "prog.set"].includes(cmd)) return !!RANK[role];
   if (["control.take", "control.release", "slide.preview", "screen.shot", "file.fix"].includes(cmd) || cmd.startsWith("pres.")) return role === "operator" || role === "supervisor";
   return null; // unknown
 }
@@ -564,6 +565,9 @@ async function handle(link, m) {
       case "control.release": holder = false; changed(); return ok(m);
       case "screen.shot": return fail(m, "UNSUPPORTED", "Agent Lite cannot show the screen");
       case "file.check": case "file.fix": return fail(m, "UNSUPPORTED", "Agent Lite cannot check presentations");
+      case "msg.send": return fail(m, "UNSUPPORTED", "Agent Lite has one Controller: there is no one else to write to");
+      case "prog.get": return ok(m, { items: [], current: -1, rev: 0 });
+      case "prog.set": return fail(m, "UNSUPPORTED", "Agent Lite has no programme");
       case "slide.preview": return ok(m, await preview(a.slide | 0));
       case "file.list": return ok(m, await listFiles());
       case "file.offer": return ok(m, await offer(a));
@@ -596,7 +600,7 @@ function state() {
     status: show_.file ? (show_.black ? "black" : viewer.isShowing() ? "showing" : "open") : "idle",
     peers: cur ? [peerInfo()] : [], folder: dir ? dir.name : "",
   };
-  if (show_.file) { s.app = "viewer"; s.file = show_.file; if (show_.sha) s.fileSha = show_.sha; if (show_.newer) s.fileNewer = show_.newer; }
+  if (show_.file) { s.app = "viewer"; s.kind = show_.kind || "slides"; if (show_.media) s.media = show_.media; s.file = show_.file; if (show_.sha) s.fileSha = show_.sha; if (show_.newer) s.fileNewer = show_.newer; }
   if (holder) s.holder = peerInfo();
   if (!cur && P) s.waiting = [peerInfo()];
   return s;
@@ -866,7 +870,7 @@ async function mkdir(rel) {
   return rel;
 }
 
-const inUse = (rel) => show_.file && (show_.file === rel || show_.file.startsWith(rel + "/"));
+const inUse = (rel) => show_.file && (show_.file === rel || show_.file.startsWith(rel + "/") || (show_.kind === "images" && rel.startsWith(show_.file + "/")));
 
 // moveTo moves a file (or, where the browser can, a folder) and never
 // overwrites: the caller picks a free name.
@@ -908,22 +912,76 @@ async function remove(rel) {
 }
 
 // ---------- the presentation ----------
-const show_ = { file: "", url: "", slide: 0, slides: 0, black: false, sha: "", newer: "" };
+const show_ = { file: "", url: "", urls: [], kind: "", media: null, slide: 0, slides: 0, black: false, sha: "", newer: "" };
+const EMPTY = { file: "", url: "", urls: [], kind: "", media: null, slide: 0, slides: 0, black: false, sha: "", newer: "" };
+const IMG = /\.(jpe?g|png|webp|gif)$/i, VID = /\.(mp4|m4v|webm)$/i, PDF = /\.pdf$/i;
+const MAX_PICTURES = 1000;
+
+function forgetShow() {
+  if (show_.url) URL.revokeObjectURL(show_.url);
+  for (const u of show_.urls) URL.revokeObjectURL(u);
+  Object.assign(show_, { ...EMPTY, urls: [] });
+}
+
+// pictures are the picture files of one folder, in name order (2 before 10).
+async function pictures(rel) {
+  const d = await dirOf(rel, false);
+  const list = [];
+  for await (const h of d.values()) {
+    if (h.kind === "file" && IMG.test(h.name)) list.push(h);
+    if (list.length > MAX_PICTURES) throw new WErr("TOO_LARGE", `more than ${MAX_PICTURES} pictures in one folder`);
+  }
+  list.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" }));
+  return Promise.all(list.map(async (h) => URL.createObjectURL(await h.getFile())));
+}
 
 async function presCmd(cmd, a) {
   switch (cmd) {
     case "pres.open": {
       const rel = clean(a.path);
-      if (!/\.pdf$/i.test(rel)) throw new WErr("FILE_TYPE", "Agent Lite shows PDF files only");
+      let folder = false;
+      if (!PDF.test(rel) && !IMG.test(rel) && !VID.test(rel)) {
+        try { await dirOf(rel, false); folder = true; } catch {}
+        if (!folder) throw new WErr("FILE_TYPE", "Agent Lite shows PDF, pictures, a folder of pictures, mp4 and webm");
+      }
+      if (folder) {
+        const urls = await pictures(rel);
+        if (!urls.length) throw new WErr("FILE_TYPE", "there are no pictures in this folder");
+        forgetShow();
+        Object.assign(show_, { file: rel, urls, kind: "images" });
+        await viewer.open("", { kind: "images", urls });
+        break;
+      }
       const f = await (await fileOf(rel)).getFile();
-      if (show_.url) URL.revokeObjectURL(show_.url);
-      Object.assign(show_, { file: rel, url: URL.createObjectURL(f), slide: 0, slides: 0, black: false, sha: "", newer: "" });
-      await viewer.open(show_.url);
-      if (!show_.slides) throw new WErr("IO", "the PDF did not open");
+      forgetShow();
+      const url = URL.createObjectURL(f);
+      if (IMG.test(rel)) {
+        Object.assign(show_, { file: rel, urls: [url], kind: "images" });
+        await viewer.open("", { kind: "images", urls: [url] });
+      } else if (VID.test(rel)) {
+        Object.assign(show_, { file: rel, url, kind: "video", media: { pos: 0, dur: 0, playing: false, vol: 1, full: true } });
+        await viewer.open(url, { kind: "video" });
+      } else {
+        Object.assign(show_, { file: rel, url, kind: "slides" });
+        await viewer.open(url);
+        if (!show_.slides) throw new WErr("IO", "the PDF did not open");
+      }
       hashOf(rel, f).then((s) => { if (show_.file === rel) { show_.sha = s; changed(); } });
       newerOf(rel).then((n) => { if (show_.file === rel) { show_.newer = n; changed(); } });
       break;
     }
+    case "pres.media":
+      needShow();
+      if (show_.kind !== "video") throw new WErr("BAD_REQUEST", "no video is open");
+      viewer.media(a);
+      break;
+    case "pres.pointer":
+      needShow();
+      if (!(a.x >= 0 && a.x <= 1 && a.y >= 0 && a.y <= 1)) throw new WErr("BAD_REQUEST", "the pointer goes from 0 to 1 across the slide");
+      viewer.pointer(a.x, a.y, !!a.on);
+      return null; // no new state for a pointer move
+    case "pres.speaker":
+      throw new WErr("UNSUPPORTED", "Agent Lite has no programme");
     case "pres.start":
       needShow();
       viewer.command("start", a.from | 0);
@@ -937,8 +995,7 @@ async function presCmd(cmd, a) {
     case "pres.end": viewer.command("end"); show_.black = false; leaveFullScreen(); break;
     case "pres.close":
       viewer.command("close");
-      if (show_.url) URL.revokeObjectURL(show_.url);
-      Object.assign(show_, { file: "", url: "", slide: 0, slides: 0, black: false, sha: "", newer: "" });
+      forgetShow();
       leaveFullScreen();
       break;
     default:
@@ -966,6 +1023,7 @@ async function preview(n) {
 viewer.init({
   report(n, total) { show_.slide = n; show_.slides = total; changed(); },
   localEnd() { viewer.command("end"); show_.black = false; leaveFullScreen(); changed(); },
+  media(pos, dur, playing, vol, muted) { if (show_.kind === "video") { show_.media = { pos, dur, playing, vol, muted, full: true }; changed(); } },
 });
 
 // ---------- keep the screen on while connected ----------

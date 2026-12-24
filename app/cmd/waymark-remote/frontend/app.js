@@ -3,7 +3,7 @@
 import { T, setLang, lang, applyI18n, errText } from "./i18n.js";
 import * as viewer from "./viewer.js";
 import { initLive, liveState, liveEvent, liveShown, liveActive } from "./live.js";
-import { initTimer, redrawTimer, initPreview, updatePreview, initScreen, showScreen, initCheck, runCheck, redrawCheck, OPENABLE, initMedia, updateMedia, fmtTime } from "./stage.js";
+import { initTimer, redrawTimer, initPreview, updatePreview, initScreen, showScreen, initCheck, runCheck, redrawCheck, OPENABLE, LITE_OPENABLE, initMedia, updateMedia, fmtTime, initLaser, updateLaser, initMessages, messageEvent, clearMessages, initProg, loadProg, progEvent, clearProg, updateProg, readyText, checkTag } from "./stage.js";
 
 const go = () => window.go.main.App;
 const on = (name, fn) => window.runtime.EventsOn(name, fn);
@@ -245,6 +245,7 @@ function initAgent() {
   on("viewer:open", (m) => viewer.open(m.src || "/viewer/file?t=" + m.t, { kind: m.kind === "slides" ? "pdf" : m.kind, slides: m.slides, slide: m.slide }));
   on("viewer:cmd", (m) => viewer.command(m.cmd, m.slide));
   on("viewer:media", (a) => viewer.media(a));
+  on("viewer:pointer", (a) => viewer.pointer(a.x, a.y, a.on));
   on("viewer:thumb", async (m) => go().ViewerThumb(m.id, await viewer.thumb(m.slide, m.width)));
   go().AgentState().then((s) => { aState = s; renderAgentState(); });
   loadAgentFiles();
@@ -472,18 +473,18 @@ function fmtSize(n) {
 function fileRow(e, actions) {
   const depth = e.path.split("/").length - 1;
   const name = e.path.split("/").pop();
-  // Agent Lite (a browser) shows PDFs only.
+  // Agent Lite (a browser) shows PDFs, pictures and mp4/webm; it cannot check them.
   const lite = agentById(selected)?.state?.os === "browser";
-  const openable = lite ? /\.pdf$/i.test(name) : OPENABLE.test(name);
+  const openable = lite ? LITE_OPENABLE.test(name) : OPENABLE.test(name);
   const acts = !actions ? "" : `<td class="act">
       ${!e.dir && openable ? `<button class="btn ghost small" data-act="open" title="${esc(T("openPres"))}">${esc(T("openPres"))}</button>` : ""}
-      ${e.dir && !lite ? `<button class="btn ghost small" data-act="open" title="${esc(T("openShow"))}">${esc(T("openShow"))}</button>` : ""}
-      ${(e.dir && !lite) || openable ? `<button class="btn ghost small" data-act="check" title="${esc(T("checkTitle"))}">${esc(T("checkBtn"))}</button>` : ""}
+      ${e.dir ? `<button class="btn ghost small" data-act="open" title="${esc(T("openShow"))}">${esc(T("openShow"))}</button>` : ""}
+      ${!lite && (e.dir || openable) ? `<button class="btn ghost small" data-act="check" title="${esc(T("checkTitle"))}">${esc(T("checkBtn"))}</button>` : ""}
       <button class="btn ghost small" data-act="get" title="${esc(T("download"))}">↓</button>
       <button class="btn ghost small" data-act="ren" title="${esc(T("rename"))}">✎</button>
       <button class="btn ghost small" data-act="del" title="${esc(T("delete"))}">🗑</button></td>`;
   return `<tr data-path="${esc(e.path)}" data-dir="${e.dir ? 1 : 0}"${e.newer ? ' class="older"' : ""}>
-    <td><span class="fname" style="padding-left:${depth * 18}px">${e.dir ? ICON_DIR : ICON_FILE}<span>${esc(name)}</span>${e.open ? `<span class="open-tag">${esc(T("inUse"))}</span>` : ""}${e.latest ? `<span class="ver new">${esc(T("verNew"))}</span>` : ""}${e.newer ? `<span class="ver old">${esc(T("verOld"))}</span>` : ""}</span></td>
+    <td><span class="fname" style="padding-left:${depth * 18}px">${e.dir ? ICON_DIR : ICON_FILE}<span>${esc(name)}</span>${checkTag(e)}${e.open ? `<span class="open-tag">${esc(T("inUse"))}</span>` : ""}${e.latest ? `<span class="ver new">${esc(T("verNew"))}</span>` : ""}${e.newer ? `<span class="ver old">${esc(T("verOld"))}</span>` : ""}</span></td>
     <td class="small muted num">${e.dir ? "" : fmtSize(e.size)}</td>
     <td class="small muted num">${new Date(e.mtime * 1000).toLocaleString(lang() === "el" ? "el-GR" : "en-GB", { hour12: false, dateStyle: "short", timeStyle: "short" })}</td>
     ${acts}</tr>`;
@@ -525,7 +526,8 @@ function initController() {
   on("ctrl:event", ({ agent, event }) => {
     if (event.kind === "file.new" && agent === selected) loadFiles();
     if (event.kind === "control.taken") cmdMsg(T("takenBySupervisor", event.by?.name || ""));
-    if (agent === selected) liveEvent(event);
+    if (agent === selected) { liveEvent(event); messageEvent(event); progEvent(event); }
+    if (event.kind === "file.checked" && agent === selected && !$("paneFiles").hidden) loadFiles();
   });
   on("ctrl:progress", renderProgress);
   on("ctrl:refresh", (id) => id === selected && loadFiles());
@@ -537,6 +539,12 @@ function initController() {
   $("tabPres").onclick = () => tab("pres");
   $("tabFiles").onclick = () => { tab("files"); loadFiles(); };
   $("tabScreen").onclick = () => tab("screen");
+  $("tabProg").onclick = () => { tab("prog"); loadProg(); };
+  initProg(async (c, args) => {
+    if (!selected) return { code: "LINK" };
+    const r = await go().CtrlCall(selected, c, args);
+    return r && r.code ? { code: r.code, err: r.err } : { data: r.data };
+  }, (r) => errText(r.code, r.err));
   // Full control (0.3): the live picture with mouse and keyboard.
   const liveCall = async (c, args) => {
     if (!selected) return { code: "LINK" };
@@ -567,6 +575,16 @@ function initController() {
     if (s?.fileNewer) handle(await go().CtrlCall(selected, "pres.open", { path: s.fileNewer }));
   };
   initMedia((a) => cmd("pres.media", a)());
+  initMessages(async (text) => {
+    if (!selected) return { code: "LINK" };
+    const r = await go().CtrlCall(selected, "msg.send", { text });
+    return r && r.code ? { code: r.code, err: r.err } : {};
+  });
+  initLaser(async (p) => {
+    if (!selected) return { code: "LINK" };
+    const r = await go().CtrlCall(selected, "pres.pointer", p);
+    return r && r.code ? { code: r.code, err: r.err } : {};
+  });
   $("bPrev").onclick = cmd("pres.prev");
   $("bNext").onclick = cmd("pres.next");
   $("bStart").onclick = cmd("pres.start");
@@ -660,6 +678,7 @@ function renderAgents() {
       <span class="name">${esc(a.name)}</span>
       <span class="small muted">${esc(T("role_" + a.role))}${a.online ? ` · ${a.latencyMs < 1 ? "<1" : a.latencyMs} ms${a.path ? ` · ${esc(pathLabel(a.path))}` : ""}` : ""}</span>
       <span class="small">${st} ${s && s.file ? `· ${esc(s.file.split("/").pop())} · <span class="num">${slideText(s)}</span>` : ""}</span>
+      ${s && s.ready ? `<span class="small">${esc(T("tabProg"))}: ${esc(readyText(s.ready))}</span>` : ""}
     </button>`;
   }).join("");
   $("agentList").querySelectorAll(".agent").forEach((b) => (b.onclick = () => select(b.dataset.id)));
@@ -668,7 +687,7 @@ function renderAgents() {
 }
 
 function select(id) {
-  if (selected !== id) { curDir = ""; files = []; $("checkBox").hidden = true; }
+  if (selected !== id) { curDir = ""; files = []; $("checkBox").hidden = true; clearMessages(); clearProg(); }
   selected = id;
   $("agentPanel").hidden = false;
   renderAgents();
@@ -687,7 +706,7 @@ function renderPanel() {
   $("btnRelease").hidden = !canPres || !a.holder;
   $("tabPres").hidden = !canPres;
   $("tabScreen").hidden = !canPres;
-  if (!canPres && $("paneFiles").hidden) tab("files");
+  if (!canPres && (!$("panePres").hidden || !$("paneScreen").hidden)) tab("files");
   $("cFile").textContent = s.file ? s.file : T("noFile");
   $("cStatus").innerHTML = statusBadge(s.status) + appText(s);
   $("cSlide").textContent = updateMedia(s, a.online && a.holder) || slideText(s);
@@ -699,15 +718,19 @@ function renderPanel() {
   $("bBlack").textContent = s.status === "black" ? T("unblack") : T("black");
   updatePreview({ ...s, file: s.file ? a.id + "/" + s.file : "" }, canPres && a.online);
   liveState(a.id, a.online ? s : null);
+  updateLaser(s, a.online && a.holder);
+  updateProg(s, a.role, a.online && a.holder);
 }
 
 function tab(which) {
   $("tabPres").setAttribute("aria-selected", which === "pres");
   $("tabFiles").setAttribute("aria-selected", which === "files");
   $("tabScreen").setAttribute("aria-selected", which === "screen");
+  $("tabProg").setAttribute("aria-selected", which === "prog");
   $("panePres").hidden = which !== "pres";
   $("paneFiles").hidden = which !== "files";
   $("paneScreen").hidden = which !== "screen";
+  $("paneProg").hidden = which !== "prog";
   showScreen(which === "screen" && !liveShown(which === "screen"));
 }
 
