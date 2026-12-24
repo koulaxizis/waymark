@@ -66,8 +66,10 @@ func TestProgramme(t *testing.T) {
 	if got.Items[1].Ready != proto.ReadyMissing || got.Items[2].Ready != proto.ReadyNoFile {
 		t.Fatalf("missing / no file: %+v", got.Items)
 	}
+	// The first check reads the installed fonts once: on Windows that
+	// takes several seconds.
 	var first string
-	for i := 0; i < 200; i++ {
+	for end := time.Now().Add(60 * time.Second); time.Now().Before(end); {
 		first = rowsOf(t, progCall(t, a, sec, proto.CmdProgGet, nil)).Items[0].Ready
 		if first != proto.ReadyChecking {
 			break
