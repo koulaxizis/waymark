@@ -3,7 +3,7 @@
 import { T, setLang, lang, applyI18n, errText } from "./i18n.js";
 import * as viewer from "./viewer.js";
 import { initLive, liveState, liveEvent, liveShown, liveActive } from "./live.js";
-import { initTimer, redrawTimer, initPreview, updatePreview, initScreen, showScreen, initCheck, runCheck, redrawCheck, OPENABLE, initMedia, updateMedia, fmtTime, initLaser, updateLaser, initMessages, messageEvent, clearMessages, initProg, loadProg, progEvent, clearProg, updateProg, readyText, checkTag } from "./stage.js";
+import { initTimer, redrawTimer, initPreview, updatePreview, initScreen, showScreen, initCheck, runCheck, redrawCheck, OPENABLE, LITE_OPENABLE, initMedia, updateMedia, fmtTime, initLaser, updateLaser, initMessages, messageEvent, clearMessages, initProg, loadProg, progEvent, clearProg, updateProg, readyText, checkTag } from "./stage.js";
 
 const go = () => window.go.main.App;
 const on = (name, fn) => window.runtime.EventsOn(name, fn);
@@ -473,13 +473,13 @@ function fmtSize(n) {
 function fileRow(e, actions) {
   const depth = e.path.split("/").length - 1;
   const name = e.path.split("/").pop();
-  // Agent Lite (a browser) shows PDFs only.
+  // Agent Lite (a browser) shows PDFs, pictures and mp4/webm; it cannot check them.
   const lite = agentById(selected)?.state?.os === "browser";
-  const openable = lite ? /\.pdf$/i.test(name) : OPENABLE.test(name);
+  const openable = lite ? LITE_OPENABLE.test(name) : OPENABLE.test(name);
   const acts = !actions ? "" : `<td class="act">
       ${!e.dir && openable ? `<button class="btn ghost small" data-act="open" title="${esc(T("openPres"))}">${esc(T("openPres"))}</button>` : ""}
-      ${e.dir && !lite ? `<button class="btn ghost small" data-act="open" title="${esc(T("openShow"))}">${esc(T("openShow"))}</button>` : ""}
-      ${(e.dir && !lite) || openable ? `<button class="btn ghost small" data-act="check" title="${esc(T("checkTitle"))}">${esc(T("checkBtn"))}</button>` : ""}
+      ${e.dir ? `<button class="btn ghost small" data-act="open" title="${esc(T("openShow"))}">${esc(T("openShow"))}</button>` : ""}
+      ${!lite && (e.dir || openable) ? `<button class="btn ghost small" data-act="check" title="${esc(T("checkTitle"))}">${esc(T("checkBtn"))}</button>` : ""}
       <button class="btn ghost small" data-act="get" title="${esc(T("download"))}">↓</button>
       <button class="btn ghost small" data-act="ren" title="${esc(T("rename"))}">✎</button>
       <button class="btn ghost small" data-act="del" title="${esc(T("delete"))}">🗑</button></td>`;

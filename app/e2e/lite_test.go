@@ -207,6 +207,57 @@ func TestAgentLite(t *testing.T) {
 		fatal("Next over the direct way did not arrive")
 	}
 
+	// Pictures and video (0.3b): a folder of pictures one by one, the
+	// laser, then a webm with play and pause from the Controller.
+	for i, name := range []string{"pics/10.png", "pics/2.png"} {
+		local := filepath.Join(out, fmt.Sprintf("p%d.png", i))
+		os.WriteFile(local, onePixel, 0o644)
+		if _, err := c.Upload(id, local, name); err != nil {
+			fatal("upload %s: %v", name, err)
+		}
+	}
+	for _, step := range []struct {
+		cmd  string
+		args any
+	}{{proto.CmdPresOpen, proto.OpenArgs{Path: "pics"}}, {proto.CmdPresStart, nil}, {proto.CmdPresNext, nil},
+		{proto.CmdPresPointer, proto.PointerArgs{X: 0.5, Y: 0.5, On: true}}} {
+		if _, err := c.Call(id, step.cmd, step.args); err != nil {
+			fatal("%s: %v", step.cmd, err)
+		}
+	}
+	if st := waitState(c, id, func(s *proto.State) bool { return s.Kind == proto.KindImages && s.Slide == 2 }); st == nil || st.Slides != 2 || st.File != "pics" {
+		fatal("pictures: %+v", st)
+	}
+	clip, err := os.ReadFile("testdata/clip.webm")
+	if err != nil {
+		t.Fatal(err)
+	}
+	os.WriteFile(filepath.Join(out, "clip.webm"), clip, 0o644)
+	if _, err := c.Upload(id, filepath.Join(out, "clip.webm"), "clip.webm"); err != nil {
+		fatal("upload clip: %v", err)
+	}
+	for _, step := range []struct {
+		cmd  string
+		args any
+	}{{proto.CmdPresOpen, proto.OpenArgs{Path: "clip.webm"}}, {proto.CmdPresStart, nil}} {
+		if _, err := c.Call(id, step.cmd, step.args); err != nil {
+			fatal("%s: %v", step.cmd, err)
+		}
+	}
+	st = waitState(c, id, func(s *proto.State) bool { return s.Kind == proto.KindVideo && s.Media != nil && s.Media.Dur > 1 })
+	if st == nil {
+		fatal("the video did not load on Lite")
+	}
+	if _, err := c.Call(id, proto.CmdPresMedia, proto.MediaArgs{Act: "pause"}); err != nil {
+		fatal("pause: %v", err)
+	}
+	if st := waitState(c, id, func(s *proto.State) bool { return s.Media != nil && !s.Media.Playing }); st == nil {
+		fatal("the video did not pause")
+	}
+	if _, err := c.Call(id, proto.CmdProgGet, nil); err != nil {
+		t.Errorf("programme on Lite: %v", err)
+	}
+
 	os.WriteFile(stop, nil, 0o644)
 	select {
 	case err = <-done:

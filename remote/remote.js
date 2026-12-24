@@ -11,7 +11,7 @@
 import { T, setLang, lang, applyI18n, errText } from "./i18n.js";
 import { Sha256 } from "./sha256.js";
 import { initLive, liveState, liveEvent, liveShown, liveActive } from "./live.js";
-import { initTimer, redrawTimer, initPreview, updatePreview, initScreen, showScreen, initCheck, runCheck, redrawCheck, OPENABLE, initMedia, updateMedia, initLaser, updateLaser, initMessages, messageEvent, clearMessages, initProg, loadProg, progEvent, clearProg, updateProg, readyText, checkTag } from "./stage.js";
+import { initTimer, redrawTimer, initPreview, updatePreview, initScreen, showScreen, initCheck, runCheck, redrawCheck, OPENABLE, LITE_OPENABLE, initMedia, updateMedia, initLaser, updateLaser, initMessages, messageEvent, clearMessages, initProg, loadProg, progEvent, clearProg, updateProg, readyText, checkTag } from "./stage.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -122,6 +122,12 @@ function defaultName() {
   if (/Android/.test(ua)) return "Android";
   if (/iPhone|iPad/.test(ua)) return "iPhone";
   return "Browser";
+}
+
+// The page keeps its own files for a reload without the internet (0.3b).
+// Only in a secure page, and never in the Android app, which carries them.
+if ("serviceWorker" in navigator && window.isSecureContext && !window.WaymarkAndroid) {
+  navigator.serviceWorker.register("sw.js", { scope: "./" }).catch(() => {});
 }
 
 let scanStream = null;
@@ -1066,20 +1072,20 @@ function renderFiles() {
   const locale = lang() === "el" ? "el-GR" : "en-GB";
   const rows = inDir.map((e) => {
     const name = e.path.split("/").pop();
-    // Agent Lite (a browser) shows PDFs only.
+    // Agent Lite (a browser) shows PDFs, pictures and mp4/webm; it cannot check them.
     const lite = agent?.state?.os === "browser";
-    const openable = lite ? /\.pdf$/i.test(name) : OPENABLE.test(name);
+    const openable = lite ? LITE_OPENABLE.test(name) : OPENABLE.test(name);
     return `<tr data-path="${esc(e.path)}" data-dir="${e.dir ? 1 : 0}"${e.newer ? ' class="older"' : ""}>
       <td><span class="fname">${e.dir ? ICON_DIR : ICON_FILE}<span>${e.dir ? `<a href="#" data-act="cd">${esc(name)}</a>` : esc(name)}</span>${checkTag(e)}${e.open ? `<span class="open-tag">${esc(T("inUse"))}</span>` : ""}${e.latest ? `<span class="ver new">${esc(T("verNew"))}</span>` : ""}${e.newer ? `<span class="ver old">${esc(T("verOld"))}</span>` : ""}</span></td>
       <td class="small muted num">${e.dir ? "" : fmtSize(e.size)}</td>
       <td class="small muted num">${new Date(e.mtime * 1000).toLocaleString(locale, { hour12: false, dateStyle: "short", timeStyle: "short" })}</td>
       <td class="act">
         ${!e.dir && openable && agent.role !== "secretariat" ? `<button class="btn ghost small" type="button" data-act="open">${esc(T("openPres"))}</button>` : ""}
-        ${e.dir && !lite && agent.role !== "secretariat" ? `<button class="btn ghost small" type="button" data-act="open">${esc(T("openShow"))}</button>` : ""}
+        ${e.dir && agent.role !== "secretariat" ? `<button class="btn ghost small" type="button" data-act="open">${esc(T("openShow"))}</button>` : ""}
         ${e.dir ? "" : `<button class="btn ghost small" type="button" data-act="get" title="${esc(T("download"))}" aria-label="${esc(T("download"))}">↓</button>`}
         <details class="more"><summary class="btn ghost small" title="${esc(T("more"))}" aria-label="${esc(T("more"))}">⋯</summary>
           <div class="menu">
-            ${(e.dir && !lite) || openable ? `<button class="btn ghost" type="button" data-act="check">✓ ${esc(T("checkBtn"))}</button>` : ""}
+            ${!lite && (e.dir || openable) ? `<button class="btn ghost" type="button" data-act="check">✓ ${esc(T("checkBtn"))}</button>` : ""}
             <button class="btn ghost" type="button" data-act="ren">✎ ${esc(T("rename"))}</button>
             <button class="btn ghost" type="button" data-act="del">🗑 ${esc(T("delete"))}</button>
           </div></details></td></tr>`;

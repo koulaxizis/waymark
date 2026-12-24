@@ -281,7 +281,7 @@ func TestBrowserController(t *testing.T) {
 		SAS, Slide, Resumed, Relayed, DownloadSHA string
 		Notes, RelayNotes, Timer, Screen, Check   string
 		Bluetooth, Live, LiveEnd, Msg             string
-		Ready, Speaker, TimerMin                  string
+		Ready, Speaker, TimerMin, Offline         string
 	}
 	lines := strings.Split(strings.TrimSpace(stdout.String()), "\n")
 	if err := json.Unmarshal([]byte(lines[len(lines)-1]), &res); err != nil {
@@ -325,6 +325,9 @@ func TestBrowserController(t *testing.T) {
 	}
 	if !strings.Contains(res.Speaker, "Μαρία Π.") || !strings.Contains(res.Speaker, "Άνοιγμα; καλωσόρισμα") || res.TimerMin != "15" {
 		t.Errorf("next speaker: %q, timer %q", res.Speaker, res.TimerMin)
+	}
+	if res.Offline == "" {
+		t.Errorf("the page did not load without the network")
 	}
 	if res.Msg != "Ο επόμενος ομιλητής είναι έτοιμος" {
 		t.Errorf("message: %q", res.Msg)

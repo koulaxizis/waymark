@@ -395,6 +395,9 @@ export function redrawCheck() { if (lastCheck || lastErr) drawCheck(); }
 // from the start, volume. The system's player (.mov .mkv .avi .wmv) takes
 // only play and pause.
 
+// LITE_OPENABLE is what Agent Lite (a browser) opens; it opens a folder of
+// pictures too.
+export const LITE_OPENABLE = /\.(pdf|jpe?g|png|webp|gif|mp4|m4v|webm)$/i;
 export const OPENABLE = /\.(pptx|ppt|key|odp|pdf|jpe?g|png|webp|gif|mp4|m4v|webm|mov|mkv|avi|wmv)$/i;
 
 let mediaFn = null;  // (args) => Promise of the reply
@@ -547,7 +550,7 @@ export function initProg(call, errText) {
     $("progCsvFile").value = "";
     if (!f) return;
     if (f.size > 256 << 10) { progMsg(T("progTooBig")); return; }
-    const text = await f.text();
+    const text = decodeCSV(await f.arrayBuffer());
     editProg(true);
     $("progText").value = text.replace(/^\uFEFF/, "");
   };
@@ -689,6 +692,14 @@ function count(items) {
 // first line of column names is skipped.
 
 const HEAD = /^(time|ώρα|ωρα)$/i;
+
+// decodeCSV reads UTF-8, or else Greek Windows (cp1253): Excel on a Greek
+// Windows saves "CSV" in that code page.
+export function decodeCSV(buf) {
+  try { return new TextDecoder("utf-8", { fatal: true }).decode(buf); } catch {}
+  try { return new TextDecoder("windows-1253").decode(buf); } catch {}
+  return new TextDecoder("utf-8").decode(buf);
+}
 
 export function parseCSV(text) {
   const lines = splitCSV(String(text || ""));

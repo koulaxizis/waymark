@@ -218,7 +218,14 @@ try {
     bt = await page.textContent("#cSlide");
     await shot("8-bluetooth");
   }
-  log(JSON.stringify({ SAS: sas, Slide: slide, Resumed: resumed, Relayed: relayed, Notes: notes, RelayNotes: relayNotes, Timer: timer, Screen: screen, Check: check, Bluetooth: bt, Live: live, LiveEnd: liveEnd, Msg: msg, Ready: ready, Speaker: speaker, TimerMin: timerMin }));
+  // No internet at all: the page still loads from the files it kept (0.3b).
+  await page.waitForFunction(() => navigator.serviceWorker && navigator.serviceWorker.controller, null, { timeout: 15000 });
+  await ctx.setOffline(true);
+  await page.reload();
+  await page.waitForFunction(() => document.getElementById("topStatus") && document.querySelector("[data-i18n]")?.textContent, null, { timeout: 15000 });
+  const offline = (await page.title()) || "loaded";
+  await ctx.setOffline(false);
+  log(JSON.stringify({ SAS: sas, Slide: slide, Resumed: resumed, Relayed: relayed, Notes: notes, RelayNotes: relayNotes, Timer: timer, Screen: screen, Check: check, Bluetooth: bt, Live: live, LiveEnd: liveEnd, Msg: msg, Ready: ready, Speaker: speaker, TimerMin: timerMin, Offline: offline }));
 } finally {
   await browser.close();
 }

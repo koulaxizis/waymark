@@ -14,6 +14,7 @@ let kind = "pdf";
 let doc = null;       // pdf.js document (pdf)
 let imgs = 0;         // number of pictures (images)
 let baseURL = "";     // the file, or the pictures as baseURL + "&i=N"
+let urls = null;      // or the pictures one by one (Agent Lite: blob URLs)
 let page = 1;
 let showing = false;
 let black = false;
@@ -81,13 +82,15 @@ export function init(h) {
 }
 
 // open loads a file. opts.kind is "pdf" (the default), "images" with
-// opts.slides pictures (served at url + "&i=N"), or "video".
+// opts.slides pictures (served at url + "&i=N") or the list opts.urls, or
+// "video".
 export async function open(url, opts = {}) {
   close();
   kind = opts.kind === "images" ? "images" : opts.kind === "video" ? "video" : "pdf";
   baseURL = url;
   if (kind === "images") {
-    imgs = opts.slides | 0;
+    urls = Array.isArray(opts.urls) ? opts.urls.slice() : null;
+    imgs = urls ? urls.length : opts.slides | 0;
     page = clamp(opts.slide || 1);
     hooks.report(page, imgs);
     return;
@@ -145,6 +148,7 @@ function close() {
   if (doc) doc.destroy();
   doc = null;
   imgs = 0;
+  urls = null;
   const v = $("vVideo");
   if (v) {
     v.pause();
@@ -225,7 +229,7 @@ function setBlack(on) {
   if (on) pointer(0, 0, false);
 }
 
-const imgURL = (n) => baseURL + (baseURL.includes("?") ? "&" : "?") + "i=" + n;
+const imgURL = (n) => (urls ? urls[n - 1] || "" : baseURL + (baseURL.includes("?") ? "&" : "?") + "i=" + n);
 
 async function render() {
   if (!showing) return;
