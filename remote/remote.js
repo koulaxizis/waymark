@@ -11,7 +11,7 @@
 import { T, setLang, lang, applyI18n, errText } from "./i18n.js";
 import { Sha256 } from "./sha256.js";
 import { initLive, liveState, liveEvent, liveShown, liveActive } from "./live.js";
-import { initTimer, redrawTimer, initPreview, updatePreview, initScreen, showScreen, initCheck, runCheck, redrawCheck, OPENABLE, initMedia, updateMedia } from "./stage.js";
+import { initTimer, redrawTimer, initPreview, updatePreview, initScreen, showScreen, initCheck, runCheck, redrawCheck, OPENABLE, initMedia, updateMedia, initLaser, updateLaser, initMessages, messageEvent, clearMessages } from "./stage.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -380,6 +380,7 @@ async function onMsg(m) {
       if (m.data?.kind === "file.new") loadFiles();
       if (m.data?.kind === "control.taken") cmdMsg(T("takenBySupervisor", m.data.by?.name || ""));
       liveEvent(m.data);
+      messageEvent(m.data);
       return;
     case "bye":
       forgetR();
@@ -882,6 +883,7 @@ function renderLive() {
   $("bBlack").textContent = s.status === "black" ? T("unblack") : T("black");
   updatePreview(s, canPres);
   liveState(agent.id || "agent", s);
+  updateLaser(s, holder);
   renderTop();
   if (!$("paneFiles").hidden) renderFiles();
 }
@@ -961,6 +963,14 @@ function wireLive() {
   $("bCheck").onclick = () => agent?.state?.file && runCheck(agent.state.file);
   $("bOpenNewer").onclick = async () => agent.state?.fileNewer && handle(await call("pres.open", { path: agent.state.fileNewer }));
   initMedia((a) => cmd("pres.media", a)());
+  initMessages(async (text) => {
+    const r = await call("msg.send", { text }, 8000);
+    return r.t === "ok" ? {} : { code: r.code, err: r.err };
+  });
+  initLaser(async (p) => {
+    const r = await call("pres.pointer", p, 3000);
+    return r.t === "ok" ? {} : { code: r.code, err: r.err };
+  });
   $("bPrev").onclick = cmd("pres.prev");
   $("bNext").onclick = cmd("pres.next");
   $("bStart").onclick = cmd("pres.start");
@@ -1224,6 +1234,7 @@ function ended(key, detail) {
   if (phase === "ended") return;
   phase = "ended";
   liveState("", null);
+  clearMessages();
   linking = false;
   kick && kick();
   clearInterval(pinger);

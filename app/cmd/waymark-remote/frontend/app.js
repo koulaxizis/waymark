@@ -3,7 +3,7 @@
 import { T, setLang, lang, applyI18n, errText } from "./i18n.js";
 import * as viewer from "./viewer.js";
 import { initLive, liveState, liveEvent, liveShown, liveActive } from "./live.js";
-import { initTimer, redrawTimer, initPreview, updatePreview, initScreen, showScreen, initCheck, runCheck, redrawCheck, OPENABLE, initMedia, updateMedia, fmtTime } from "./stage.js";
+import { initTimer, redrawTimer, initPreview, updatePreview, initScreen, showScreen, initCheck, runCheck, redrawCheck, OPENABLE, initMedia, updateMedia, fmtTime, initLaser, updateLaser, initMessages, messageEvent, clearMessages } from "./stage.js";
 
 const go = () => window.go.main.App;
 const on = (name, fn) => window.runtime.EventsOn(name, fn);
@@ -245,6 +245,7 @@ function initAgent() {
   on("viewer:open", (m) => viewer.open(m.src || "/viewer/file?t=" + m.t, { kind: m.kind === "slides" ? "pdf" : m.kind, slides: m.slides, slide: m.slide }));
   on("viewer:cmd", (m) => viewer.command(m.cmd, m.slide));
   on("viewer:media", (a) => viewer.media(a));
+  on("viewer:pointer", (a) => viewer.pointer(a.x, a.y, a.on));
   on("viewer:thumb", async (m) => go().ViewerThumb(m.id, await viewer.thumb(m.slide, m.width)));
   go().AgentState().then((s) => { aState = s; renderAgentState(); });
   loadAgentFiles();
@@ -525,7 +526,7 @@ function initController() {
   on("ctrl:event", ({ agent, event }) => {
     if (event.kind === "file.new" && agent === selected) loadFiles();
     if (event.kind === "control.taken") cmdMsg(T("takenBySupervisor", event.by?.name || ""));
-    if (agent === selected) liveEvent(event);
+    if (agent === selected) { liveEvent(event); messageEvent(event); }
   });
   on("ctrl:progress", renderProgress);
   on("ctrl:refresh", (id) => id === selected && loadFiles());
@@ -567,6 +568,16 @@ function initController() {
     if (s?.fileNewer) handle(await go().CtrlCall(selected, "pres.open", { path: s.fileNewer }));
   };
   initMedia((a) => cmd("pres.media", a)());
+  initMessages(async (text) => {
+    if (!selected) return { code: "LINK" };
+    const r = await go().CtrlCall(selected, "msg.send", { text });
+    return r && r.code ? { code: r.code, err: r.err } : {};
+  });
+  initLaser(async (p) => {
+    if (!selected) return { code: "LINK" };
+    const r = await go().CtrlCall(selected, "pres.pointer", p);
+    return r && r.code ? { code: r.code, err: r.err } : {};
+  });
   $("bPrev").onclick = cmd("pres.prev");
   $("bNext").onclick = cmd("pres.next");
   $("bStart").onclick = cmd("pres.start");
@@ -668,7 +679,7 @@ function renderAgents() {
 }
 
 function select(id) {
-  if (selected !== id) { curDir = ""; files = []; $("checkBox").hidden = true; }
+  if (selected !== id) { curDir = ""; files = []; $("checkBox").hidden = true; clearMessages(); }
   selected = id;
   $("agentPanel").hidden = false;
   renderAgents();
@@ -699,6 +710,7 @@ function renderPanel() {
   $("bBlack").textContent = s.status === "black" ? T("unblack") : T("black");
   updatePreview({ ...s, file: s.file ? a.id + "/" + s.file : "" }, canPres && a.online);
   liveState(a.id, a.online ? s : null);
+  updateLaser(s, a.online && a.holder);
 }
 
 function tab(which) {

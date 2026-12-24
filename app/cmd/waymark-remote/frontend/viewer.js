@@ -26,6 +26,26 @@ const $ = (id) => document.getElementById(id);
 
 export const isShowing = () => showing;
 
+// pointer shows the laser dot from the Controller (Β3): x and y from 0 to 1
+// across what is showing (the page, the picture or the video).
+export function pointer(x, y, on) {
+  const dot = el("vLaser", "div");
+  dot.className = "laser";
+  const shown = ["vCanvas", "vImg", "vVideo"].map((id) => $(id)).find((e) => e && !e.hidden);
+  if (!on || !showing || black || !shown || !(x >= 0 && x <= 1 && y >= 0 && y <= 1)) { dot.hidden = true; return; }
+  const r = shown.getBoundingClientRect();
+  // A picture or video keeps its shape inside its box: find the drawn part.
+  let w = r.width, h = r.height, l = r.left, t = r.top;
+  const nw = shown.naturalWidth || shown.videoWidth, nh = shown.naturalHeight || shown.videoHeight;
+  if (nw && nh) {
+    const k = Math.min(r.width / nw, r.height / nh);
+    w = nw * k; h = nh * k; l = r.left + (r.width - w) / 2; t = r.top + (r.height - h) / 2;
+  }
+  dot.style.left = (l + x * w) + "px";
+  dot.style.top = (t + y * h) + "px";
+  dot.hidden = false;
+}
+
 // el returns the element of the viewer with this id, made on first use, so a
 // page that has only the PDF canvas (Agent Lite) works unchanged.
 function el(id, tag) {
@@ -202,6 +222,7 @@ function clamp(n) {
 function setBlack(on) {
   black = on;
   $("vBlack").hidden = !on;
+  if (on) pointer(0, 0, false);
 }
 
 const imgURL = (n) => baseURL + (baseURL.includes("?") ? "&" : "?") + "i=" + n;

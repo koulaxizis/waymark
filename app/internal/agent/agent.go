@@ -127,6 +127,7 @@ type peer struct {
 	conn    Link          // nil while reconnecting
 	path    pair.Path     // the network conn runs over (flow A)
 	lastSeq uint64
+	msgAt   []time.Time // when this Controller sent its last messages (Β6)
 	stop    chan struct{}
 }
 
@@ -783,6 +784,8 @@ func (a *Agent) handle(p *peer, c Link, m proto.Msg) *proto.Msg {
 		a.broadcast(proto.Msg{V: proto.Version, T: proto.TEvent, Data: mustJSON(ev)})
 		a.changed() // a newer version of the open file shows at once (Β4)
 		return ok(m, proto.PathArgs{Path: final})
+	case proto.CmdMsgSend:
+		return a.message(p, m)
 	case proto.CmdFileGet:
 		var args proto.GetArgs
 		json.Unmarshal(m.Args, &args)
@@ -938,6 +941,15 @@ func (a *Agent) handlePres(m proto.Msg) *proto.Msg {
 			return fail(m, proto.ErrBadRequest, err.Error())
 		}
 		err = a.pres.Media(args)
+	case proto.CmdPresPointer:
+		var args proto.PointerArgs
+		if err := json.Unmarshal(m.Args, &args); err != nil {
+			return fail(m, proto.ErrBadRequest, err.Error())
+		}
+		if err = a.pres.Pointer(args); err == nil {
+			// No new state for a pointer move: answer at once.
+			return ok(m, nil)
+		}
 	case proto.CmdPresClose:
 		err = a.pres.Close()
 		a.store.SetOpen("")

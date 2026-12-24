@@ -176,6 +176,16 @@
           <button id="btnRelease" class="btn" type="button" data-i18n="release" hidden></button>
         </div>
       </div>
+      <details id="msgBox" class="msgs">
+        <summary><span data-i18n="msgTitle"></span> <span id="msgNew" class="status wait" hidden></span></summary>
+        <ul id="msgList" class="msg-list" aria-live="polite"></ul>
+        <form id="msgForm" class="row msg-form" autocomplete="off">
+          <input id="msgText" type="text" maxlength="500" enterkeyhint="send" data-i18n-placeholder="msgPlaceholder">
+          <button id="msgSend" class="btn" type="submit" data-i18n="msgSend"></button>
+        </form>
+        <p id="msgErr" class="small msg err" hidden></p>
+        <p class="small muted" data-i18n="msgNote"></p>
+      </details>
       <div class="tabs" role="tablist">
         <button role="tab" id="tabPres" type="button" aria-selected="true" data-i18n="tabPres"></button>
         <button role="tab" id="tabFiles" type="button" aria-selected="false" data-i18n="tabFiles"></button>
@@ -231,7 +241,7 @@
             <button class="btn small" id="tReset" type="button" data-i18n="tReset"></button>
           </div>
           <div class="preview" id="pvBox" hidden>
-            <figure><figcaption><span data-i18n="pvNow"></span> <span id="pvNowNo" class="num"></span></figcaption><img id="pvNow" alt=""></figure>
+            <figure><figcaption><span data-i18n="pvNow"></span> <span id="pvNowNo" class="num"></span> <button id="pvLaser" class="btn small ghost laser-btn" type="button" aria-pressed="false" data-i18n="laser" data-i18n-title="laserHint" hidden></button></figcaption><div class="pv-now"><img id="pvNow" alt=""><span id="pvDot" class="pv-dot" aria-hidden="true" hidden></span></div><div id="pvLaserMsg" class="small msg err" hidden></div></figure>
             <figure><figcaption><span data-i18n="pvNext"></span> <span id="pvNextNo" class="num"></span></figcaption><img id="pvNext" alt=""><div id="pvEnd" class="small muted" data-i18n="pvEnd" hidden></div></figure>
             <div class="notes"><div class="small muted" data-i18n="notes"></div><div id="pvNotes"></div></div>
           </div>

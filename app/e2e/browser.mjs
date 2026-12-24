@@ -73,6 +73,22 @@ try {
   await page.click("#bCheck");
   await page.waitForFunction(() => document.querySelectorAll("#chkList li").length > 0, null, { timeout: 15000 });
   const check = String(await page.evaluate(() => document.querySelectorAll("#chkList li.lv-ok").length));
+  // The laser (Β3): hold a finger on the slide, move it, let go.
+  await page.waitForSelector("#pvLaser:not([disabled])", { timeout: 10000 });
+  await page.click("#pvLaser");
+  const lb = await page.locator("#pvNow").boundingBox();
+  await page.mouse.move(lb.x + lb.width * 0.25, lb.y + lb.height * 0.5);
+  await page.mouse.down();
+  await page.mouse.move(lb.x + lb.width * 0.75, lb.y + lb.height * 0.5, { steps: 5 });
+  await page.mouse.up();
+  await page.click("#pvLaser");
+  // A short message (Β6) comes back from the Agent, marked as mine.
+  await page.click("#msgBox summary");
+  await page.fill("#msgText", "Ο επόμενος ομιλητής είναι έτοιμος");
+  await page.click("#msgSend");
+  await page.waitForFunction(() => /έτοιμος/.test(document.querySelector("#msgList li.mine")?.textContent || ""), null, { timeout: 10000 });
+  const msg = (await page.textContent("#msgList li.mine .text")).trim();
+  await page.click("#msgBox summary");
   await shot("5-pres");
   // The Agent's screen, as snapshots (0.2).
   await page.click("#tabScreen");
@@ -91,6 +107,7 @@ try {
     return d[2] > 80 && d[3] === 255;
   });
   if (!painted) throw new Error("the live picture was not drawn");
+  await page.locator("#liveCanvas").scrollIntoViewIfNeeded();
   const box = await page.locator("#liveCanvas").boundingBox();
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   await page.keyboard.type("Hi 1!");
@@ -184,7 +201,7 @@ try {
     bt = await page.textContent("#cSlide");
     await shot("8-bluetooth");
   }
-  log(JSON.stringify({ SAS: sas, Slide: slide, Resumed: resumed, Relayed: relayed, Notes: notes, RelayNotes: relayNotes, Timer: timer, Screen: screen, Check: check, Bluetooth: bt, Live: live, LiveEnd: liveEnd }));
+  log(JSON.stringify({ SAS: sas, Slide: slide, Resumed: resumed, Relayed: relayed, Notes: notes, RelayNotes: relayNotes, Timer: timer, Screen: screen, Check: check, Bluetooth: bt, Live: live, LiveEnd: liveEnd, Msg: msg }));
 } finally {
   await browser.close();
 }

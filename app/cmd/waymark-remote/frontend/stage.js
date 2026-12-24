@@ -165,6 +165,82 @@ export async function updatePreview(s, visible) {
   if (next && (!s.slides || next < s.slides)) get(next + 1);
 }
 
+// ---- Laser pointer (Β3, 0.3b) ----
+//
+// With Laser on, a finger or the mouse held on the slide preview puts a red
+// dot on the same place of the projected slide; letting go hides it. Only in
+// Waymark's own viewer. Moves are sent at most every 50 ms, the last one wins.
+
+let laserFn = null;      // ({x, y, on}) => Promise<{code} | {}>
+let laserOn = false, laserBusy = false, laserNext = null, laserUsable = false;
+
+export function initLaser(send) {
+  laserFn = send;
+  const b = $("pvLaser"), im = $("pvNow"), dot = $("pvDot");
+  b.onclick = () => {
+    laserOn = !laserOn;
+    b.setAttribute("aria-pressed", String(laserOn));
+    im.classList.toggle("laser-on", laserOn);
+    if (!laserOn) laserSend({ x: 0, y: 0, on: false });
+  };
+  const at = (e) => {
+    const r = im.getBoundingClientRect();
+    return { x: Math.min(1, Math.max(0, (e.clientX - r.left) / Math.max(1, r.width))), y: Math.min(1, Math.max(0, (e.clientY - r.top) / Math.max(1, r.height))) };
+  };
+  let down = false;
+  const show = (p) => {
+    dot.hidden = !p.on;
+    if (p.on) { dot.style.left = (p.x * 100) + "%"; dot.style.top = (p.y * 100) + "%"; }
+  };
+  im.addEventListener("pointerdown", (e) => {
+    if (!laserOn || !laserUsable) return;
+    e.preventDefault();
+    down = true;
+    im.setPointerCapture?.(e.pointerId);
+    const p = { ...at(e), on: true };
+    show(p); laserSend(p);
+  });
+  im.addEventListener("pointermove", (e) => {
+    if (!down) return;
+    e.preventDefault();
+    const p = { ...at(e), on: true };
+    show(p); laserSend(p);
+  });
+  const up = () => {
+    if (!down) return;
+    down = false;
+    show({ on: false });
+    laserSend({ x: 0, y: 0, on: false });
+  };
+  im.addEventListener("pointerup", up);
+  im.addEventListener("pointercancel", up);
+  im.addEventListener("dragstart", (e) => e.preventDefault());
+}
+
+async function laserSend(p) {
+  if (!laserFn) return;
+  if (laserBusy) { laserNext = p; return; }
+  laserBusy = true;
+  const t0 = performance.now();
+  const r = await laserFn(p);
+  if (r && r.code && r.code !== "WAIT") $("pvLaserMsg").textContent = errFn(r), $("pvLaserMsg").hidden = false;
+  else $("pvLaserMsg").hidden = true;
+  await new Promise((res) => setTimeout(res, Math.max(0, 50 - (performance.now() - t0))));
+  laserBusy = false;
+  // A release always goes out, even if a move was waiting.
+  if (laserNext) { const n = laserNext; laserNext = null; laserSend(n); }
+}
+
+// updateLaser: the laser works for the key holder while Waymark's viewer
+// shows the slides.
+export function updateLaser(s, holder) {
+  laserUsable = !!(holder && s && s.app === "viewer" && (s.status === "showing") && s.kind !== "video");
+  const b = $("pvLaser");
+  b.hidden = !(s && s.app === "viewer" && s.kind !== "video");
+  b.disabled = !laserUsable;
+  if (!laserUsable && laserOn) { laserOn = false; b.setAttribute("aria-pressed", "false"); $("pvNow").classList.remove("laser-on"); $("pvDot").hidden = true; }
+}
+
 // ---- Screen view (0.2) ----
 //
 // The Controller asks for one picture, shows it, waits for the rest of the
@@ -365,4 +441,69 @@ export function updateMedia(s, enabled) {
   $("mInfo").textContent = full ? T("mVolume", Math.round((m.muted ? 0 : m.vol ?? 1) * 100)) : "";
   if (!full) return m.playing ? "▶" : "⏸";
   return m.dur ? `${fmtTime(m.pos)} / ${fmtTime(m.dur)}` : fmtTime(m.pos);
+}
+
+// ---- Short messages (Β6, 0.3b) ----
+//
+// The operator, the secretariat and the supervisor of one Agent write to
+// each other. The Agent passes each message on and keeps nothing; this page
+// keeps the last ones in memory only, until it closes.
+
+let msgFn = null;           // (text) => Promise<{code} | {}>
+let msgs = [], msgMine = [], msgUnread = 0;
+const MSG_KEEP = 100;
+
+export function initMessages(send) {
+  msgFn = send;
+  const box = $("msgBox");
+  box.addEventListener("toggle", () => { if (box.open) { msgUnread = 0; drawMessages(); $("msgText").focus({ preventScroll: true }); } });
+  $("msgText").addEventListener("keydown", (e) => e.stopPropagation());
+  $("msgForm").onsubmit = async (e) => {
+    e.preventDefault();
+    const inp = $("msgText"), text = inp.value.trim();
+    if (!text || !msgFn) return;
+    $("msgSend").disabled = true;
+    msgMine.push(text);
+    const r = await msgFn(text);
+    $("msgSend").disabled = false;
+    if (r && r.code) {
+      msgMine.splice(msgMine.indexOf(text), 1);
+      $("msgErr").textContent = errFn(r);
+      $("msgErr").hidden = false;
+      return;
+    }
+    $("msgErr").hidden = true;
+    inp.value = "";
+  };
+}
+
+// messageEvent takes an event from the Agent; true when it was a message.
+export function messageEvent(ev) {
+  if (!ev || ev.kind !== "msg" || typeof ev.text !== "string") return false;
+  const i = msgMine.indexOf(ev.text);
+  const mine = i >= 0;
+  if (mine) msgMine.splice(i, 1);
+  msgs.push({ who: ev.by?.name || "", role: ev.by?.role || "", text: ev.text, at: ev.at || Date.now(), mine });
+  if (msgs.length > MSG_KEEP) msgs.shift();
+  if (!mine && !$("msgBox").open) {
+    msgUnread++;
+    try { navigator.vibrate?.(60); } catch {}
+  }
+  drawMessages();
+  return true;
+}
+
+// clearMessages forgets them, when the page leaves this Agent.
+export function clearMessages() { msgs = []; msgMine = []; msgUnread = 0; drawMessages(); }
+
+function drawMessages() {
+  const n = $("msgNew");
+  n.hidden = !msgUnread;
+  n.textContent = msgUnread ? T("msgNew", msgUnread) : "";
+  const hh = (t) => { const d = new Date(t); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); };
+  $("msgList").innerHTML = msgs.length
+    ? msgs.map((m) => `<li class="${m.mine ? "mine" : ""}"><span class="who">${escH(m.mine ? T("msgMe") : m.who)}${m.role ? " · " + escH(T("role_" + m.role)) : ""} · <span class="num">${hh(m.at)}</span></span><span class="text">${escH(m.text)}</span></li>`).join("")
+    : `<li class="muted small">${escH(T("msgNone"))}</li>`;
+  const l = $("msgList");
+  l.scrollTop = l.scrollHeight;
 }

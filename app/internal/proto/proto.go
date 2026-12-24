@@ -55,6 +55,10 @@ const (
 	// CmdPresMedia plays, pauses, seeks or sets the volume of a video
 	// (Proposal 17, 0.2.3). MediaArgs says what.
 	CmdPresMedia = "pres.media"
+	// CmdPresPointer shows, moves or hides a laser dot on the slide in the
+	// built-in viewer (Β3, 0.3b). PointerArgs says where. Pointer moves are
+	// never sent again on a new link.
+	CmdPresPointer = "pres.pointer"
 	// CmdSlidePreview asks for a slide's picture and speaker notes (0.1.2):
 	// the Controller shows the next slide and the notes of this one.
 	CmdSlidePreview = "slide.preview"
@@ -80,6 +84,10 @@ const (
 	CmdRemoteFrame = "remote.frame"
 	CmdRemoteInput = "remote.input"
 	CmdRemoteEnd   = "remote.end"
+	// CmdMsgSend sends a short message to everyone connected to this Agent
+	// (Β6, 0.3b): the operator and the secretariat talk without a phone.
+	// The Agent passes it on as an event "msg" and keeps no copy.
+	CmdMsgSend = "msg.send"
 )
 
 // Error codes. The Controller shows each one as a sentence and what to do.
@@ -153,6 +161,10 @@ func IsPres(cmd string) bool { return strings.HasPrefix(cmd, "pres.") }
 // IsRemote reports a full-control command (0.3).
 func IsRemote(cmd string) bool { return strings.HasPrefix(cmd, "remote.") }
 
+// Fleeting reports a command that is worth nothing late: pointer moves and
+// full control. A Controller never sends one again on a new link.
+func Fleeting(cmd string) bool { return IsRemote(cmd) || cmd == CmdPresPointer }
+
 // NeedsHolder reports a command that only the holder of the control key may run.
 func NeedsHolder(cmd string) bool { return IsPres(cmd) || IsRemote(cmd) }
 
@@ -163,7 +175,7 @@ func Allowed(r Role, cmd string) bool {
 	case CmdPing, CmdStateGet, CmdFileList, CmdFileOffer, CmdFileChunk, CmdFileDone,
 		CmdFileGet, CmdFileMkdir, CmdFileRename, CmdFileDelete:
 		return r.Valid() // the secretariat may not rename or delete a file in use; the Agent checks that
-	case CmdFileCheck:
+	case CmdFileCheck, CmdMsgSend:
 		return r.Valid()
 	case CmdControlTake, CmdControlFree, CmdSlidePreview, CmdScreenShot, CmdFileFix,
 		CmdRemoteAsk, CmdRemoteFrame, CmdRemoteInput, CmdRemoteEnd:
@@ -365,6 +377,14 @@ type MediaArgs struct {
 	Mute bool    `json:"mute,omitempty"`
 }
 
+// PointerArgs places the laser dot: X and Y from 0 to 1 across the slide
+// as the Controller's preview shows it; On false hides it.
+type PointerArgs struct {
+	X  float64 `json:"x"`
+	Y  float64 `json:"y"`
+	On bool    `json:"on"`
+}
+
 // Media is where the open video is: seconds played of all, playing or not,
 // and the volume. Pos and Dur are 0 while unknown.
 type Media struct {
@@ -521,7 +541,22 @@ type Event struct {
 	By   *Peer  `json:"by,omitempty"`
 	// Why full control ended (remote.ended): one of the RemoteEnd... words.
 	Why string `json:"why,omitempty"`
+	// A message (msg): its text and when the Agent passed it on (Unix ms).
+	Text string `json:"text,omitempty"`
+	At   int64  `json:"at,omitempty"`
 }
+
+// MsgArgs is one short message (Β6).
+type MsgArgs struct {
+	Text string `json:"text"`
+}
+
+// Message limits: length in characters, and how many one Controller may
+// send in a minute.
+const (
+	MsgMaxText   = 500
+	MsgPerMinute = 30
+)
 
 // Why full control ended.
 const (

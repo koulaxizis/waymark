@@ -164,6 +164,8 @@ dialog::backdrop { background: rgb(0 0 0 / .6); }
 #viewer { position: fixed; inset: 0; background: #000; z-index: 50; display: grid; place-items: center; }
 #viewer canvas { max-width: 100vw; max-height: 100vh; }
 #viewer .black { position: absolute; inset: 0; background: #000; }
+#viewer .laser { position: fixed; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; max-width: none !important; max-height: none !important;
+  background: radial-gradient(circle, #ff3b30 0 38%, rgba(255, 59, 48, .35) 62%, transparent 70%); pointer-events: none; z-index: 2; }
 #viewer .hint { position: absolute; bottom: 8px; right: 12px; color: #777; font-size: 12px; }
 
 /* Phone-sized Controller: Prev/Next take half the screen each */
@@ -207,6 +209,11 @@ details.more .menu .btn { justify-content: flex-start; text-align: left; }
 .preview figure { margin: 0; min-width: 0; }
 .preview figcaption { font-size: 13px; color: var(--text-secondary); margin-bottom: 4px; }
 .preview img { display: block; width: 100%; height: auto; border-radius: 6px; border: 1px solid var(--border); background: #fff; }
+.preview .pv-now { position: relative; }
+.preview img.laser-on { cursor: crosshair; touch-action: none; outline: 2px solid #ff3b30; outline-offset: 2px; }
+.preview .pv-dot { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: #ff3b30; box-shadow: 0 0 0 4px rgba(255, 59, 48, .35); pointer-events: none; }
+.preview .laser-btn { margin-left: 6px; padding: 2px 10px; min-height: 32px; }
+.preview .laser-btn[aria-pressed="true"] { background: #ff3b30; color: #fff; border-color: #ff3b30; }
 .preview .notes { grid-column: 1 / -1; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 40vh; overflow: auto; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; font-size: 17px; line-height: 1.5; }
 @media (max-width: 420px) { .talk .timer { font-size: 30px; } }
 
@@ -258,3 +265,14 @@ tr.older .fname > span:first-of-type { color: var(--text-secondary); }
   .checks li .btn { grid-column: auto; min-height: 44px; }
   .checks li.lv-ok { grid-template-columns: auto 1fr; padding: 6px 10px; }
 }
+
+/* Short messages (Β6, 0.3b) */
+.msgs { margin: 0 0 10px; border: 1px solid var(--border); border-radius: 10px; padding: 6px 10px; }
+.msgs summary { cursor: pointer; min-height: 32px; display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.msg-list { list-style: none; margin: 6px 0; padding: 0; max-height: 34vh; overflow: auto; display: grid; gap: 6px; }
+.msg-list li { display: grid; gap: 2px; padding: 6px 10px; border-radius: 8px; background: var(--surface-2, rgba(127,127,127,.12)); }
+.msg-list li.mine { background: rgba(127,127,127,.06); border: 1px dashed var(--border); }
+.msg-list .who { font-size: 12px; color: var(--text-secondary); }
+.msg-list .text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.msg-form { gap: 8px; flex-wrap: nowrap; }
+.msg-form input { flex: 1; min-width: 0; }
