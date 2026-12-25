@@ -79,6 +79,10 @@ def to_el(src, path):
         s = meta(s, "property", "og:image:alt", OG_ALT_EL)
     pre = '<link rel="preload" href="/assets/fonts/serif-latin.woff2" as="font" type="font/woff2" crossorigin>'
     s = s.replace(pre, pre.replace("latin", "greek") + "\n" + pre, 1)
+    # The Greek feed comes first, so feed readers pick it on the Greek pages.
+    rss_en = '<link rel="alternate" type="application/rss+xml" title="Waymark: What\'s new" hreflang="en" href="/whatsnew/en.xml">\n'
+    rss_el = '<link rel="alternate" type="application/rss+xml" title="Waymark: Τι νέο υπάρχει" hreflang="el" href="/whatsnew/el.xml">\n'
+    s = s.replace(rss_en + rss_el, rss_el + rss_en, 1)
     # Links between site pages stay in Greek.
     for p in PAGES:
         s = s.replace(f'href="{p}"', f'href="/el{p}"').replace(f'href="{p}#', f'href="/el{p}#')
