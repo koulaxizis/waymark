@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:kx="https://koulaxizis.gr/ns/updates">
+  <channel>
+    <title>Waymark: Τι νέο υπάρχει</title>
+    <link>https://waymarked.site/el/</link>
+    <description>Οι νέες εκδόσεις του Waymark, της δωρεάν σουίτας εργαλείων ανοιχτού κώδικα για ηχοληψία, οπτικοακουστικά και συνέδρια: νέα εργαλεία, νέες δυνατότητες και διορθώσεις.</description>
+    <language>el</language>
+    <lastBuildDate>Thu, 24 Dec 2026 22:37:46 +0000</lastBuildDate>
+    <atom:link href="https://waymarked.site/whatsnew/el.xml" rel="self" type="application/rss+xml"/>
+    <image>
+      <url>https://waymarked.site/og-image-el.png</url>
+      <title>Waymark: Τι νέο υπάρχει</title>
+      <link>https://waymarked.site/el/</link>
+    </image>
+    <item>
+      <title>Waymark Remote 0.3.0-beta.3: διόρθωση στη μεταφορά αρχείων</title>
+      <link>https://github.com/koulaxizis/waymark/releases/tag/v0.3.0-beta.3</link>
+      <guid isPermaLink="true">https://github.com/koulaxizis/waymark/releases/tag/v0.3.0-beta.3</guid>
+      <pubDate>Thu, 24 Dec 2026 22:37:46 +0000</pubDate>
+      <description>&lt;p&gt;Μικρή διόρθωση στην 0.3.0-beta.2.&lt;/p&gt;&lt;p&gt;Μεταφορά αρχείων: όταν το δίκτυο έπεφτε ακριβώς στο τέλος μιας μεταφοράς, το αρχείο μπορούσε να φτάσει δύο φορές, τη δεύτερη ως «όνομα (2)». Το Agent και το Agent Lite αναγνωρίζουν πλέον μια μεταφορά που μόλις ολοκλήρωσαν (για 10 λεπτά) και κρατούν ένα μόνο αντίγραφο.&lt;/p&gt;&lt;p&gt;Δεν έχει δοκιμαστεί ακόμη σε πραγματικές συσκευές.&lt;/p&gt;&lt;p&gt;&lt;a href="https://github.com/koulaxizis/waymark/releases/tag/v0.3.0-beta.3"&gt;Σημειώσεις έκδοσης και λήψεις&lt;/a&gt;&lt;/p&gt;</description>
+      <kx:summary>Μικρή διόρθωση στο Waymark Remote 0.3.0-beta.3: αν το δίκτυο έπεφτε στο τέλος μιας μεταφοράς, το αρχείο μπορούσε να φτάσει δύο φορές. Τώρα κρατιέται ένα αντίγραφο. https://waymarked.site/el/</kx:summary>
+    </item>
+    <item>
+      <title>Waymark Remote 0.3.0-beta.2: πρόγραμμα εκδήλωσης, laser pointer και μηνύματα</title>
+      <link>https://github.com/koulaxizis/waymark/releases/tag/v0.3.0-beta.2</link>
+      <guid isPermaLink="true">https://github.com/koulaxizis/waymark/releases/tag/v0.3.0-beta.2</guid>
+      <pubDate>Thu, 24 Dec 2026 10:44:28 +0000</pubDate>
+      <description>&lt;p&gt;Εργαλεία για συνέδρια με πολλές αίθουσες και γραμματεία.&lt;/p&gt;&lt;p&gt;Πρόγραμμα εκδήλωσης: κάθε laptop αίθουσας κρατά τη λίστα των ομιλιών (ώρα, ομιλητής, τίτλος, αρχείο, λεπτά). Η γραμματεία τη γράφει, την επικολλά από υπολογιστικό φύλλο ή εισάγει CSV, και ο χειριστής πατά «Επόμενος ομιλητής»: ανοίγει το αρχείο και ρυθμίζεται ο χρόνος της ομιλίας.&lt;/p&gt;&lt;p&gt;Ετοιμότητα: δίπλα σε κάθε ομιλία φαίνεται αν έφτασε το αρχείο και αν πέρασε τον έλεγχο, πάντα με εικονίδιο και λέξη. Κάθε παρουσίαση που φτάνει ελέγχεται μόνη της.&lt;/p&gt;&lt;p&gt;Laser pointer στην προβολή του Waymark (PDF, εικόνες, βίντεο), σύντομα μηνύματα ανάμεσα σε χειριστή, γραμματεία και επόπτη που δεν αποθηκεύονται πουθενά, εικόνες και βίντεο στο Agent Lite, και ο Controller στον browser ανοίγει ξανά χωρίς internet.&lt;/p&gt;&lt;p&gt;Δεν έχουν δοκιμαστεί ακόμη σε πραγματικές συσκευές: το laser σε οθόνη αφής, τα μηνύματα ανάμεσα σε δύο συσκευές, το Bluetooth σε macOS.&lt;/p&gt;&lt;p&gt;&lt;a href="https://github.com/koulaxizis/waymark/releases/tag/v0.3.0-beta.2"&gt;Σημειώσεις έκδοσης και λήψεις&lt;/a&gt;&lt;/p&gt;</description>
+      <kx:summary>Νέα beta του Waymark Remote για συνέδρια με πολλές αίθουσες: πρόγραμμα ομιλιών ανά αίθουσα με «Επόμενος ομιλητής», ένδειξη ετοιμότητας των αρχείων, laser pointer και σύντομα μηνύματα. https://waymarked.site/el/</kx:summary>
+    </item>
+    <item>
+      <title>Waymark Remote 0.3.0-beta.1: πλήρης έλεγχος από απόσταση</title>
+      <link>https://github.com/koulaxizis/waymark/releases/tag/v0.3.0-beta.1</link>
+      <guid isPermaLink="true">https://github.com/koulaxizis/waymark/releases/tag/v0.3.0-beta.1</guid>
+      <pubDate>Thu, 24 Dec 2026 10:06:17 +0000</pubDate>
+      <description>&lt;p&gt;Πλήρης έλεγχος του υπολογιστή του ομιλητή από τον Controller: ζωντανή οθόνη, ποντίκι και πληκτρολόγιο, για τις στιγμές που δεν αρκεί ένα clicker. Πειραματικό σε αυτή τη beta.&lt;/p&gt;&lt;p&gt;Ο ομιλητής το ενεργοποιεί στο Agent (είναι κλειστό από προεπιλογή) και ερωτάται κάθε φορά: Επιτρέπω, Μόνο εικόνα ή Όχι. Όσο κάποιος έχει τον έλεγχο, ένα μικρό παράθυρο μένει πάνω από όλα με κουμπί Διακοπή, και το Ctrl+Alt+Q τον σταματά επίσης. Τα ελληνικά που γράφονται στον Controller φτάνουν ως ελληνικά.&lt;/p&gt;&lt;p&gt;Όρια: στο Linux χρειάζεται X11, στο macOS την άδεια Προσβασιμότητας, και στα Windows δεν γράφει σε παράθυρα διαχειριστή ή στην οθόνη κλειδώματος.&lt;/p&gt;&lt;p&gt;Δεν έχει δοκιμαστεί ακόμη: σε πραγματικό Mac, ανάμεσα σε δύο φυσικούς υπολογιστές, με Standard χρήστη ή λογαριασμό Microsoft σε πραγματικό PC.&lt;/p&gt;&lt;p&gt;&lt;a href="https://github.com/koulaxizis/waymark/releases/tag/v0.3.0-beta.1"&gt;Σημειώσεις έκδοσης και λήψεις&lt;/a&gt;&lt;/p&gt;</description>
+      <kx:summary>Νέα beta του Waymark Remote: ζωντανή οθόνη, ποντίκι και πληκτρολόγιο του υπολογιστή του ομιλητή από τον Controller, μόνο όταν το επιτρέψει ο ομιλητής, κάθε φορά. Πειραματικό σε αυτή τη beta. https://waymarked.site/el/</kx:summary>
+    </item>
+    <item>
+      <title>Waymark Remote 0.2.3-beta.1: η πρώτη δημόσια beta</title>
+      <link>https://github.com/koulaxizis/waymark/releases/tag/v0.2.3-beta.1</link>
+      <guid isPermaLink="true">https://github.com/koulaxizis/waymark/releases/tag/v0.2.3-beta.1</guid>
+      <pubDate>Wed, 23 Dec 2026 13:43:44 +0000</pubDate>
+      <description>&lt;p&gt;Η πρώτη δημόσια beta του Waymark Remote. Ο υπολογιστής του ομιλητή (Agent) χειρίζεται από άλλον υπολογιστή, κινητό ή browser (Controller) στο ίδιο δίκτυο: άνοιγμα της παρουσίασης, αλλαγή διαφανειών, μαύρη οθόνη, χρόνος, αποστολή και λήψη αρχείων, προβολή της οθόνης και έλεγχος της παρουσίασης πριν από την ομιλία.&lt;/p&gt;&lt;p&gt;Τρέχει χωρίς εγκατάσταση, χωρίς λογαριασμούς ή tracking, και οι παρουσιάσεις μένουν μέσα στο τοπικό δίκτυο. Δείχνει PowerPoint και LibreOffice Impress (με το πρόγραμμα στο Agent), PDF στη δική του προβολή, φακέλους εικόνων και βίντεο.&lt;/p&gt;&lt;p&gt;Δοκιμάστηκε σε Windows 10 Pro και σε κινητό Xiaomi Android. Οι εκδόσεις δεν έχουν υπογραφή ακόμη: δείτε τις οδηγίες πρώτης εκκίνησης.&lt;/p&gt;&lt;p&gt;&lt;a href="https://github.com/koulaxizis/waymark/releases/tag/v0.2.3-beta.1"&gt;Σημειώσεις έκδοσης και λήψεις&lt;/a&gt;&lt;/p&gt;</description>
+      <kx:summary>Η πρώτη δημόσια beta του Waymark Remote: χειρισμός παρουσιάσεων και μεταφορά αρχείων από άλλον υπολογιστή, κινητό ή browser στο ίδιο δίκτυο, χωρίς εγκατάσταση, λογαριασμούς ή cloud. https://waymarked.site/el/</kx:summary>
+    </item>
+  </channel>
+</rss>
