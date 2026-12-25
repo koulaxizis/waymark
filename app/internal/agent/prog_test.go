@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -13,13 +14,20 @@ import (
 	"github.com/koulaxizis/waymark/app/internal/proto"
 )
 
+// progSeq numbers the test's commands. time.Now alone is not enough: on
+// Windows two calls in a row can read the same clock value, and the Agent
+// ignores a command whose number is not higher than the last one.
+var progSeq atomic.Uint64
+
+func init() { progSeq.Store(uint64(time.Now().UnixNano())) }
+
 func progCall(t *testing.T, a *Agent, p *peer, cmd string, args any) *proto.Msg {
 	t.Helper()
 	a.mu.Lock()
 	p.progAt = time.Time{} // the test writes faster than ProgEvery
 	a.mu.Unlock()
 	b, _ := json.Marshal(args)
-	return a.handle(p, p.conn, proto.Msg{V: 1, T: proto.TCmd, ID: "p", Seq: uint64(time.Now().UnixNano()), Cmd: cmd, Args: b})
+	return a.handle(p, p.conn, proto.Msg{V: 1, T: proto.TCmd, ID: "p", Seq: progSeq.Add(1), Cmd: cmd, Args: b})
 }
 
 func rowsOf(t *testing.T, r *proto.Msg) proto.Prog {

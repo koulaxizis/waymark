@@ -48,7 +48,7 @@ Android: JDK 17 and the Android SDK, then `cd android && ./gradlew assembleDebug
 
 ## Release
 
-One click, no PC (`.github/workflows/release-oneclick.yml`):
+Releases are published in one way only, with one click and no PC (`.github/workflows/release-oneclick.yml`):
 
 1. A pull request "Release vX.Y.Z" puts `X.Y.Z` in `app/RELEASE` (a suffix such as `-beta.1` makes a pre-release) and adds a `## X.Y.Z` section to `CHANGELOG.md`, which becomes the release notes. Merging it publishes nothing.
 2. On `main` the workflow checks the number (well formed, higher than every tag, not tagged yet, notes present) and builds every package with the jobs of `remote-release.yml`.
@@ -61,13 +61,9 @@ Pull requests that change these files run a dry run (checks and builds, no publi
 
 One-time setup on github.com: Settings → Environments → New environment `release` → Required reviewers: koulaxizis; leave "Prevent self-review" off; Deployment branches and tags: Selected, `main`. For the APK pin, a fine-grained token for `koulaxizis/oros` only (Contents and Pull requests: read and write; Commit statuses and Actions: read), saved as the secret `OROS_PIN_TOKEN` of the `release` environment (not as a repository secret).
 
-Fallback from a PC, after Chris's yes to a specific version:
+This is the only way a release is published. `remote-release.yml` only builds, when the one-click release calls it: a tag pushed by hand, or a release drafted on github.com, starts no build and no publish. If such a tag or release exists for the version while a run waits for its Approve, the publish job stops without publishing anything; reject that run.
 
-1. A pull request adds the `## X.Y.Z` section to `CHANGELOG.md` only. It leaves `app/RELEASE` alone, so that no one-click run starts for the same version.
-2. The tag `vX.Y.Z` is pushed from the PC (or, on github.com, a new release is drafted with a new tag and published). `remote-release.yml` builds, publishes and, for the highest version tag, points the site's download links at it.
-3. From the same PC, `app/scripts/move-oros-pin.sh X.Y.Z <commit>` opens the pull request that moves the APK pin in `koulaxizis/oros`, with the PC's own sign-in; the token in the `release` environment stays there.
-
-If a one-click run for the same version still waits for its Approve, its publish job stops without publishing anything, because the tag exists already; reject that run. `remote-release.yml` adds the signed APK when the repository has the secrets `WAYMARK_KEYSTORE_B64` (the keystore, base64), `WAYMARK_KEYSTORE_PASSWORD`, `WAYMARK_KEY_ALIAS` and `WAYMARK_KEY_PASSWORD`. The update notice in the app offers only the latest stable release.
+The build adds the signed APK when the repository has the secrets `WAYMARK_KEYSTORE_B64` (the keystore, base64), `WAYMARK_KEYSTORE_PASSWORD`, `WAYMARK_KEY_ALIAS` and `WAYMARK_KEY_PASSWORD`. The update notice in the app offers only the latest stable release.
 
 ## Third-party code
 

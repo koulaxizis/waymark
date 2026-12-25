@@ -1,22 +1,14 @@
 name: Waymark Remote release
 
-# A tag such as v0.1.0 builds every portable package and publishes a GitHub
-# Release with SHA256SUMS.txt: Windows exe, Linux AppImage, macOS .app (zip)
-# waymark-relay for Linux, Windows and macOS, and, when the signing secrets
-# exist, the Android APK. The app's update
-# notice reads the latest stable release, so tag only versions that passed
-# the tests on real machines. Tags with a suffix (v0.2.0-rc1) become
-# pre-releases and are not offered.
+# Builds every portable package for a release: Windows exe, Linux AppImage,
+# macOS .app (zip), waymark-relay for Linux, Windows and macOS, and, when the
+# signing secrets exist, the Android APK. It publishes nothing itself and
+# starts on nothing but a call from the one-click release
+# (release-oneclick.yml), which publishes the packages only after Chris's
+# Approve in the "release" environment. A tag pushed by hand, or a release
+# drafted on github.com, starts no build and no publish.
 
 on:
-  push:
-    tags: ["v*"]
-  # A release drafted on github.com (Releases → Draft a new release, with a
-  # new v… tag) also builds: the files are added to that release.
-  release:
-    types: [published]
-  # The one-click release (release-oneclick.yml) calls this file to build
-  # the same packages; it publishes them itself after Chris's Approve.
   workflow_call:
     inputs:
       tag:
@@ -24,17 +16,16 @@ on:
         type: string
         required: true
 
-# The tag push and the release event can both start a run: they take turns.
 concurrency:
-  group: release-${{ inputs.tag || github.ref_name }}
+  group: release-build-${{ inputs.tag }}
   cancel-in-progress: false
 
 permissions:
   contents: read
 
 env:
-  # The tag that was pushed, or the one the one-click release passes in.
-  TAG: ${{ inputs.tag || github.ref_name }}
+  # The tag the one-click release passes in.
+  TAG: ${{ inputs.tag }}
 
 jobs:
   windows:
@@ -142,31 +133,3 @@ jobs:
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with: { name: android, path: dist/*, if-no-files-found: ignore }
 
-  publish:
-    needs: [windows, linux, macos, android]
-    # Windows, Linux and Android must build; macOS may be missing. When the
-    # one-click release calls this file, it publishes on its own instead.
-    if: ${{ !cancelled() && inputs.tag == '' && needs.windows.result == 'success' && needs.linux.result == 'success' && needs.android.result == 'success' }}
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
-        with:
-          fetch-depth: 0
-      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
-        with: { path: dist, merge-multiple: true }
-      - name: Publish
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: app/scripts/publish-release.sh "$TAG" "$GITHUB_SHA" dist
-      - name: Point the site's download links at it
-        # As in the one-click release, but only for the highest version
-        # tag, so that a late fix of an older line never moves the site back.
-        # The APK pin in koulaxizis/oros is not moved here: after a release
-        # from the PC, Claude runs app/scripts/move-oros-pin.sh there.
-        run: |
-          git fetch -q --tags origin
-          top="$(git tag -l 'v*' | sed 's/-/~/' | sort -V | tail -1 | sed 's/~/-/')"
-          if [ "$top" != "$TAG" ]; then echo "$TAG is not the highest tag ($top): site unchanged."; exit 0; fi
-          app/scripts/update-site-links.sh "${TAG#v}" dist

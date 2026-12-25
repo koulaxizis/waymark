@@ -18,7 +18,9 @@ name: Waymark Remote one-click release
 # Pull requests that touch this file, remote-release.yml or app/RELEASE run
 # a dry run: the checks and the builds, never the publish job. A manual run
 # (Actions → Run workflow) is a dry run unless "dry_run" is unticked.
-# Pushing a tag from a PC (remote-release.yml) still works as a fallback.
+# This is the only way a release is published: a tag pushed by hand or a
+# release drafted on github.com starts no publish (remote-release.yml only
+# builds when this workflow calls it).
 
 on:
   push:
@@ -128,9 +130,7 @@ jobs:
       tag: ${{ needs.prepare.outputs.tag }}
     secrets: inherit
     permissions:
-      # remote-release.yml's own publish job asks for write; it is skipped
-      # when called from here, and the build jobs keep read only.
-      contents: write
+      contents: read
 
   publish:
     needs: [prepare, build]
@@ -173,8 +173,8 @@ jobs:
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with: { path: dist, merge-multiple: true }
       - name: Stop if this version is out already
-        # A tag pushed from the PC (the fallback path) while this run waited
-        # for the Approve must not be overwritten: nothing is published then.
+        # A tag or release made by hand while this run waited for the Approve
+        # must not be overwritten: nothing is published then.
         # A re-run of this same run, after a step below failed, may go on
         # when the tag points at this commit.
         env:

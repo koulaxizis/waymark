@@ -7,8 +7,8 @@
 # commit the tag points to (or will point to, when the tag does not exist
 # yet), DIST the folder with the packages. Writes SHA256SUMS.txt, takes the
 # notes from the "## X.Y.Z" section of app/CHANGELOG.md and creates the
-# release, or adds the files to it when it exists already (a release made on
-# github.com, or a second run that brings the macOS build). Needs GH_TOKEN
+# release, or adds the files to it when it exists already (a re-run of the
+# same one-click run that brings the macOS build). Needs GH_TOKEN
 # with contents: write and GITHUB_REPOSITORY.
 set -euo pipefail
 
