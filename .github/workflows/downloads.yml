@@ -1,8 +1,9 @@
 name: Download count
 
 # Writes the Waymark app's download count into index.html once a day, so the
-# page shows it without the visitor's browser calling the counter.
-# See tools/update_downloads.py.
+# page shows it without the visitor's browser calling the counter, then
+# rewrites the Greek pages under /el/ so they show the same count.
+# See tools/update_downloads.py and tools/site_el.py.
 
 on:
   schedule:
@@ -23,15 +24,17 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Update the count
-        run: python3 tools/update_downloads.py index.html
+        run: |
+          python3 tools/update_downloads.py index.html
+          python3 tools/site_el.py
       - name: Commit if it changed
         run: |
-          if git diff --quiet -- index.html; then
+          if git diff --quiet -- index.html el; then
             echo "No change."
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add index.html
+          git add index.html el
           git commit -m "Update the download count"
           git push
