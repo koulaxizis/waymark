@@ -10,10 +10,10 @@
 # approved (it goes into the pull request text). The pull request is only
 # opened: it waits in the normal queue of koulaxizis/oros.
 #
-# The one-click release runs this with GH_TOKEN, a token for koulaxizis/oros
-# only (the OROS_PIN_TOKEN secret of the "release" environment). From Chris's
-# PC, after a release made by a tag push, it runs without GH_TOKEN and uses
-# the git and gh sign-in of that PC.
+# The one-click release runs this after Chris's Approve, with GH_TOKEN, a
+# token for koulaxizis/oros only (the OROS_PIN_TOKEN secret of the "release"
+# environment). Without GH_TOKEN it uses the git and gh sign-in of the
+# machine it runs on.
 set -euo pipefail
 
 V="$1"
