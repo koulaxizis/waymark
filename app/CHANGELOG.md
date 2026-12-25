@@ -2,6 +2,10 @@
 
 All notable changes to Waymark Remote. Versions follow `MAJOR.MINOR.PATCH`.
 
+## Unreleased
+
+- Security: updated the Wails desktop framework to 2.13.0 and its Echo dependency to 4.16.3, which close the open GitHub security alerts. Waymark Remote was not affected in practice: Echo is only used by the Wails developer server, which is not part of the released apps, and Waymark does not use the Wails setting that the Wails alert is about.
+
 ## 0.3.0-beta.3
 
 A small fix to the 0.3.0-beta.2 beta.
