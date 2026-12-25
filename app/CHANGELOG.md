@@ -4,7 +4,11 @@ All notable changes to Waymark Remote. Versions follow `MAJOR.MINOR.PATCH`.
 
 ## Unreleased
 
+- Desktop apps: updated the Wails desktop framework to 2.17.3.
+- Android app: now built with Gradle 9.9 and Android Gradle Plugin 9.5. No change to what the app does.
 - Security: updated the Wails desktop framework to 2.13.0 and its Echo dependency to 4.16.3, which close the open GitHub security alerts. Waymark Remote was not affected in practice: Echo is only used by the Wails developer server, which is not part of the released apps, and Waymark does not use the Wails setting that the Wails alert is about.
+
+Tested here: unit tests, the browser Controller against a real Agent in headless Chromium, the Windows build and tests run as a Standard user on a GitHub Windows machine, Linux and macOS builds, and the Android build with a smoke test on an emulator. Not yet tested on real devices (Windows PC, Xiaomi phone).
 
 ## 0.3.0-beta.3
 
