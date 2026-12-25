@@ -30,6 +30,8 @@ on:
       - ".github/workflows/release-oneclick.yml"
       - ".github/workflows/remote-release.yml"
       - "app/scripts/publish-release.sh"
+      - "app/scripts/update-site-links.sh"
+      - "app/scripts/move-oros-pin.sh"
       - "tools/update_release_links.py"
   workflow_dispatch:
     inputs:
@@ -57,7 +59,7 @@ jobs:
       release: ${{ steps.check.outputs.release }}
       publish: ${{ steps.check.outputs.publish }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           fetch-depth: 0
       - name: Check the version number
@@ -165,29 +167,34 @@ jobs:
           case " $approved " in *" koulaxizis "*) ;; *)
             echo "::error::No Approve from koulaxizis on this run: nothing is published"; exit 1 ;;
           esac
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           fetch-depth: 0
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with: { path: dist, merge-multiple: true }
+      - name: Stop if this version is out already
+        # A tag pushed from the PC (the fallback path) while this run waited
+        # for the Approve must not be overwritten: nothing is published then.
+        # A re-run of this same run, after a step below failed, may go on
+        # when the tag points at this commit.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag_sha="$(git ls-remote origin "refs/tags/$TAG^{}" | cut -f1)"
+          [ -n "$tag_sha" ] || tag_sha="$(git ls-remote origin "refs/tags/$TAG" | cut -f1)"
+          if gh release view "$TAG" >/dev/null 2>&1 || [ -n "$tag_sha" ]; then
+            if [ "$GITHUB_RUN_ATTEMPT" -gt 1 ] && [ "$tag_sha" = "$GITHUB_SHA" ]; then
+              echo "$TAG exists at this commit from an earlier attempt of this run: going on."
+            else
+              echo "::error::$TAG exists already (tag ${tag_sha:-none}, this run $GITHUB_SHA): nothing is published"; exit 1
+            fi
+          fi
       - name: Tag and publish the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: app/scripts/publish-release.sh "$TAG" "$GITHUB_SHA" dist
       - name: Point the site's download links at it
-        run: |
-          python3 -I tools/update_release_links.py "$V" dist index.html el/index.html
-          if git diff --quiet -- index.html el/index.html; then echo "No change."; exit 0; fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add index.html el/index.html
-          git commit -m "Site: download links for Waymark Remote $V"
-          # main may have moved while the release waited for the Approve.
-          for i in 1 2 3; do
-            git pull --rebase origin main && git push origin HEAD:main && exit 0
-            sleep 5
-          done
-          echo "::warning::Could not push the site links; update them by hand"
+        run: app/scripts/update-site-links.sh "$V" dist
       - name: Move the APK pin in koulaxizis/oros
         # The APK for Koulaxizis Apps / F-Droid is built in koulaxizis/oros
         # from the commit pinned in .github/waymark.env. Covered by the same
@@ -199,39 +206,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.OROS_PIN_TOKEN }}
         run: |
-          cd "$RUNNER_TEMP"
           if [ -z "$GH_TOKEN" ]; then
             echo "::warning::No OROS_PIN_TOKEN secret: the APK pin in koulaxizis/oros was not moved"; exit 0
           fi
-          git clone --depth 1 "https://x-access-token:${GH_TOKEN}@github.com/koulaxizis/oros.git" oros
-          cd oros
-          f=.github/waymark.env
-          [ -f "$f" ] || { echo "::error::$f is missing in koulaxizis/oros"; exit 1; }
-          old_version="$(sed -n 's/^version=//p' "$f")"
-          old_build="$(sed -n 's/^build=//p' "$f")"
-          if [ "$old_version" = "$V" ] && grep -q "^commit=$GITHUB_SHA\$" "$f"; then
-            echo "Pin already at $V (a re-run): nothing to do."; exit 0
-          fi
-          # versionCode = (major*1e4 + minor*1e2 + patch)*100 + build, so a
-          # second beta or the stable after betas of the same X.Y.Z needs a
-          # higher build number to reach the phones.
-          if [ -n "$old_build" ]; then
-            if [ "${old_version%%-*}" = "${V%%-*}" ]; then build=$((old_build + 1)); else build=0; fi
-            sed -i "s/^build=.*/build=$build/" "$f"
-          else
-            echo "::warning::$f has no build= line; the versionCode may not rise for a second release of ${V%%-*}"
-          fi
-          sed -i "s/^commit=.*/commit=$GITHUB_SHA/; s/^version=.*/version=$V/" "$f"
-          if git diff --quiet; then echo "Pin already at $V."; exit 0; fi
-          br="waymark-pin-$V"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git checkout -b "$br"
-          git commit -am "Waymark app $V"
-          git push origin "$br"
-          url="$(gh pr create --repo koulaxizis/oros --base main --head "$br" \
-            --title "Waymark app $V" \
-            --body "Moves the Waymark APK pin to koulaxizis/waymark@$GITHUB_SHA ($V), released at https://github.com/koulaxizis/waymark/releases/tag/v$V. Opened by the Waymark one-click release after Chris's Approve. It waits in the normal queue of this repository.")"
-          echo "$url"
-          echo "### APK pin" >> "$GITHUB_STEP_SUMMARY"
-          echo "Opened $url (waits in the koulaxizis/oros queue)" >> "$GITHUB_STEP_SUMMARY"
+          app/scripts/move-oros-pin.sh "$V" "$GITHUB_SHA" "Opened by the Waymark one-click release after Chris's Approve."
