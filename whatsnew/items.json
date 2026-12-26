@@ -2,6 +2,28 @@
   "_about": "Source of the site's RSS feeds /whatsnew/el.xml and /whatsnew/en.xml (RSS 2.0, FEEDS-1 format of koulaxizis.gr). Newest first. One item per release a visitor would notice: never tests, CI, docs or internal changes. guid never changes and is never reused. el.summary (kx:summary) is at most 280 characters with exactly one link and no emoji. Edit this file, then run: python3 tools/site_feed.py (CI: --check).",
   "items": [
     {
+      "guid": "https://github.com/koulaxizis/waymark/releases/tag/v0.3.0-beta.4",
+      "link": "https://github.com/koulaxizis/waymark/releases/tag/v0.3.0-beta.4",
+      "date": "2026-12-26T08:35:53Z",
+      "el": {
+        "title": "Waymark Remote 0.3.0-beta.4: κοινό πρόχειρο στον πλήρη έλεγχο",
+        "summary": "Στο Waymark Remote 0.3.0-beta.4 ο χειριστής μπορεί, στον πλήρη έλεγχο, να στείλει κείμενο στο πρόχειρο του ομιλητή και να το φέρει πίσω, μόνο όταν το πατήσει. Κλειστό από προεπιλογή. https://waymarked.site/el/",
+        "body": [
+          "Κοινό πρόχειρο κειμένου στον πλήρη έλεγχο: με «Στείλε το πρόχειρό μου» και «Φέρε το πρόχειρο του υπολογιστή» το κείμενο περνά μόνο όταν το πατήσεις, ποτέ μόνο του.",
+          "Είναι κλειστό από προεπιλογή: ο ομιλητής το ανοίγει στον Agent και δουλεύει μόνο με ποντίκι και πλήκτρα. Μόνο κείμενο, έως 64 KB· το log δεν γράφει ποτέ το περιεχόμενο.",
+          "Ενημερώθηκαν επίσης τα εργαλεία χτισίματος (Wails 2.17.3, Gradle 9.9). Δεν έχει δοκιμαστεί ακόμη σε πραγματικές συσκευές."
+        ]
+      },
+      "en": {
+        "title": "Waymark Remote 0.3.0-beta.4: a shared clipboard in full control",
+        "body": [
+          "A shared text clipboard in full control: \"Send my clipboard\" and \"Copy the laptop's clipboard\" pass text only when pressed, never by themselves.",
+          "It is off by default: the presenter turns it on in the Agent, and it works only with mouse and keys. Text only, up to 64 KB; the log never holds the text.",
+          "The build tools were updated too (Wails 2.17.3, Gradle 9.9). Not yet tested on real devices."
+        ]
+      }
+    },
+    {
       "guid": "https://github.com/koulaxizis/waymark/releases/tag/v0.3.0-beta.3",
       "link": "https://github.com/koulaxizis/waymark/releases/tag/v0.3.0-beta.3",
       "date": "2026-12-24T22:37:46Z",

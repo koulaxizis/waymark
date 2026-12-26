@@ -5,13 +5,21 @@
     <link>https://waymarked.site/el/</link>
     <description>Οι νέες εκδόσεις του Waymark, της δωρεάν σουίτας εργαλείων ανοιχτού κώδικα για ηχοληψία, οπτικοακουστικά και συνέδρια: νέα εργαλεία, νέες δυνατότητες και διορθώσεις.</description>
     <language>el</language>
-    <lastBuildDate>Thu, 24 Dec 2026 22:37:46 +0000</lastBuildDate>
+    <lastBuildDate>Sat, 26 Dec 2026 08:35:53 +0000</lastBuildDate>
     <atom:link href="https://waymarked.site/whatsnew/el.xml" rel="self" type="application/rss+xml"/>
     <image>
       <url>https://waymarked.site/og-image-el.png</url>
       <title>Waymark: Τι νέο υπάρχει</title>
       <link>https://waymarked.site/el/</link>
     </image>
+    <item>
+      <title>Waymark Remote 0.3.0-beta.4: κοινό πρόχειρο στον πλήρη έλεγχο</title>
+      <link>https://github.com/koulaxizis/waymark/releases/tag/v0.3.0-beta.4</link>
+      <guid isPermaLink="true">https://github.com/koulaxizis/waymark/releases/tag/v0.3.0-beta.4</guid>
+      <pubDate>Sat, 26 Dec 2026 08:35:53 +0000</pubDate>
+      <description>&lt;p&gt;Κοινό πρόχειρο κειμένου στον πλήρη έλεγχο: με «Στείλε το πρόχειρό μου» και «Φέρε το πρόχειρο του υπολογιστή» το κείμενο περνά μόνο όταν το πατήσεις, ποτέ μόνο του.&lt;/p&gt;&lt;p&gt;Είναι κλειστό από προεπιλογή: ο ομιλητής το ανοίγει στον Agent και δουλεύει μόνο με ποντίκι και πλήκτρα. Μόνο κείμενο, έως 64 KB· το log δεν γράφει ποτέ το περιεχόμενο.&lt;/p&gt;&lt;p&gt;Ενημερώθηκαν επίσης τα εργαλεία χτισίματος (Wails 2.17.3, Gradle 9.9). Δεν έχει δοκιμαστεί ακόμη σε πραγματικές συσκευές.&lt;/p&gt;&lt;p&gt;&lt;a href="https://github.com/koulaxizis/waymark/releases/tag/v0.3.0-beta.4"&gt;Σημειώσεις έκδοσης και λήψεις&lt;/a&gt;&lt;/p&gt;</description>
+      <kx:summary>Στο Waymark Remote 0.3.0-beta.4 ο χειριστής μπορεί, στον πλήρη έλεγχο, να στείλει κείμενο στο πρόχειρο του ομιλητή και να το φέρει πίσω, μόνο όταν το πατήσει. Κλειστό από προεπιλογή. https://waymarked.site/el/</kx:summary>
+    </item>
     <item>
       <title>Waymark Remote 0.3.0-beta.3: διόρθωση στη μεταφορά αρχείων</title>
       <link>https://github.com/koulaxizis/waymark/releases/tag/v0.3.0-beta.3</link>
