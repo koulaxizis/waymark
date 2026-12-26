@@ -5,13 +5,20 @@
     <link>https://waymarked.site/</link>
     <description>New releases of Waymark, the free, open-source suite of tools for sound engineering, AV and conferences: new tools, new features and fixes.</description>
     <language>en</language>
-    <lastBuildDate>Thu, 24 Dec 2026 22:37:46 +0000</lastBuildDate>
+    <lastBuildDate>Sat, 26 Dec 2026 08:35:53 +0000</lastBuildDate>
     <atom:link href="https://waymarked.site/whatsnew/en.xml" rel="self" type="application/rss+xml"/>
     <image>
       <url>https://waymarked.site/og-image.png</url>
       <title>Waymark: What's new</title>
       <link>https://waymarked.site/</link>
     </image>
+    <item>
+      <title>Waymark Remote 0.3.0-beta.4: a shared clipboard in full control</title>
+      <link>https://github.com/koulaxizis/waymark/releases/tag/v0.3.0-beta.4</link>
+      <guid isPermaLink="true">https://github.com/koulaxizis/waymark/releases/tag/v0.3.0-beta.4</guid>
+      <pubDate>Sat, 26 Dec 2026 08:35:53 +0000</pubDate>
+      <description>&lt;p&gt;A shared text clipboard in full control: "Send my clipboard" and "Copy the laptop's clipboard" pass text only when pressed, never by themselves.&lt;/p&gt;&lt;p&gt;It is off by default: the presenter turns it on in the Agent, and it works only with mouse and keys. Text only, up to 64 KB; the log never holds the text.&lt;/p&gt;&lt;p&gt;The build tools were updated too (Wails 2.17.3, Gradle 9.9). Not yet tested on real devices.&lt;/p&gt;&lt;p&gt;&lt;a href="https://github.com/koulaxizis/waymark/releases/tag/v0.3.0-beta.4"&gt;Release notes and downloads&lt;/a&gt;&lt;/p&gt;</description>
+    </item>
     <item>
       <title>Waymark Remote 0.3.0-beta.3: a fix to file transfers</title>
       <link>https://github.com/koulaxizis/waymark/releases/tag/v0.3.0-beta.3</link>
