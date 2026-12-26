@@ -232,6 +232,8 @@ details.more .menu .btn { justify-content: flex-start; text-align: left; }
 .live-keys .btn { min-width: 44px; min-height: 40px; padding: 6px 10px; }
 .live-text { gap: 8px; margin-bottom: 6px; }
 .live-text input { flex: 1; min-width: 0; }
+.live-clip { gap: 8px; margin-bottom: 6px; flex-wrap: wrap; }
+.live-clip-box { width: 100%; box-sizing: border-box; margin-bottom: 6px; font: inherit; }
 .card.watch { border-color: var(--warning); }
 .card.watch b { color: var(--warning); }
 

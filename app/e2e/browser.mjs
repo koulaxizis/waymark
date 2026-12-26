@@ -134,6 +134,22 @@ try {
   // Typing in the text box scrolled the page: measure the picture again.
   const box2 = await page.locator("#liveCanvas").boundingBox();
   await page.mouse.click(box2.x + box2.width / 4, box2.y + box2.height / 4, { button: "right" });
+  // The shared clipboard (idea 22): first copy the laptop's, then send
+  // ours. The page's clipboard is a stand-in, as headless Chromium has none.
+  await page.evaluate(() => {
+    window.__clip = "";
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: {
+      readText: async () => "Πρόχειρο του χειριστή\nδεύτερη γραμμή",
+      writeText: async (t) => { window.__clip = t; },
+    } });
+  });
+  await page.waitForSelector("#liveClip:not([hidden])", { timeout: 10000 });
+  await page.click("#liveClipGet");
+  await page.waitForFunction(() => window.__clip, null, { timeout: 10000 });
+  const clipGot = await page.evaluate(() => window.__clip);
+  await page.waitForTimeout(600);
+  await page.click("#liveClipSend");
+  await page.waitForFunction(() => /36/.test(document.getElementById("liveStatus").textContent), null, { timeout: 10000 });
   await page.waitForTimeout(800);
   await shot("5c-live");
   await page.click("#btnLiveEnd");
@@ -225,7 +241,7 @@ try {
   await page.waitForFunction(() => document.getElementById("topStatus") && document.querySelector("[data-i18n]")?.textContent, null, { timeout: 15000 });
   const offline = (await page.title()) || "loaded";
   await ctx.setOffline(false);
-  log(JSON.stringify({ SAS: sas, Slide: slide, Resumed: resumed, Relayed: relayed, Notes: notes, RelayNotes: relayNotes, Timer: timer, Screen: screen, Check: check, Bluetooth: bt, Live: live, LiveEnd: liveEnd, Msg: msg, Ready: ready, Speaker: speaker, TimerMin: timerMin, Offline: offline }));
+  log(JSON.stringify({ SAS: sas, Slide: slide, Resumed: resumed, Relayed: relayed, Notes: notes, RelayNotes: relayNotes, Timer: timer, Screen: screen, Check: check, Bluetooth: bt, Live: live, LiveEnd: liveEnd, Msg: msg, Ready: ready, Speaker: speaker, TimerMin: timerMin, Offline: offline, ClipGot: clipGot }));
 } finally {
   await browser.close();
 }

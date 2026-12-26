@@ -260,6 +260,30 @@ func (a *App) AgentAllowRemote(on bool) {
 	}
 }
 
+// AgentAllowClip turns the shared clipboard of full control on or off and
+// keeps the choice. It starts off.
+func (a *App) AgentAllowClip(on bool) {
+	a.mu.Lock()
+	a.cfg.ClipOn = on
+	a.save()
+	a.mu.Unlock()
+	if ag, err := a.getAgent(); err == nil {
+		ag.AllowClip(on)
+		if on {
+			a.logf("shared clipboard allowed during full control")
+		} else {
+			a.logf("shared clipboard turned off")
+		}
+	}
+}
+
+// AgentClipAllowed reports the clipboard switch for the window.
+func (a *App) AgentClipAllowed() bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.cfg.ClipOn
+}
+
 // AgentRemoteAllowed reports the switch for the window.
 func (a *App) AgentRemoteAllowed() bool {
 	a.mu.Lock()
