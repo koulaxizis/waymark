@@ -2,14 +2,18 @@
 
 All notable changes to Waymark Remote. Versions follow `MAJOR.MINOR.PATCH`.
 
-## Unreleased
+## 0.3.0-beta.4
+
+This beta adds a shared clipboard to full control and updates the desktop and Android build tools.
 
 - Full control: a shared clipboard for text (Proposal 19, idea 22). During full control with mouse and keys, the operator can press "Send my clipboard" to put the text on their own clipboard onto the presenter's laptop, or "Copy the laptop's clipboard" to bring the laptop's text back. Nothing is copied by itself, only on a press. It is off by default: the presenter turns it on in the Agent, under "Allow requests for full control", and it never works in view only. Text only, up to 64 KB; the Agent's log says who used the clipboard and how many characters, never the text. Where a browser or the phone app may not touch the clipboard, a box appears to paste into or copy from. Agent Lite has no clipboard. New commands `remote.clip.set` and `remote.clip.get`, new error codes `CLIP_OFF` and `TOO_BIG`, and `clipOk` in the state.
-- Desktop apps: updated the Wails desktop framework to 2.17.3.
 - Android app: now built with Gradle 9.9 and Android Gradle Plugin 9.5. No change to what the app does.
 - Security: updated the Wails desktop framework to 2.13.0 and its Echo dependency to 4.16.3, which close the open GitHub security alerts. Waymark Remote was not affected in practice: Echo is only used by the Wails developer server, which is not part of the released apps, and Waymark does not use the Wails setting that the Wails alert is about.
+- Desktop apps: updated the Wails desktop framework to 2.17.3.
 
-Tested here: unit tests, the browser Controller against a real Agent in headless Chromium (the shared clipboard both ways included), the Windows build and tests run as a Standard user on a GitHub Windows machine, Linux and macOS builds, and the Android build with a smoke test on an emulator. Not yet tested on real devices (Windows PC, Xiaomi phone).
+Tested here: unit tests, the browser Controller against a real Agent in headless Chromium (the shared clipboard both ways included), the Windows build and tests run as a Standard user on a GitHub Windows machine, Linux and macOS builds, and the Android build with a smoke test on an emulator. Not yet tested on real devices: the clipboard in the desktop Agents, the clipboard permission of Chrome or Edge on a real PC, the paste box on the Xiaomi phone. Everything in 0.3.0-beta.3, beta.2 and beta.1 still applies.
+
+Something not working, or an idea? Open an issue on GitHub and paste Settings → Diagnostics → Copy text; it holds no names, addresses or keys.
 
 ## 0.3.0-beta.3
 
