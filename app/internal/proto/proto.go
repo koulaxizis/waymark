@@ -84,6 +84,13 @@ const (
 	CmdRemoteFrame = "remote.frame"
 	CmdRemoteInput = "remote.input"
 	CmdRemoteEnd   = "remote.end"
+	// Shared clipboard (Proposal 19, idea 22): text only, during a
+	// full-control session in full mode, and only when the presenter has
+	// turned it on as well (off by default). Nothing is synced by itself:
+	// remote.clip.set puts the Controller's text on the Agent's clipboard
+	// and remote.clip.get reads the Agent's clipboard, each on a press.
+	CmdRemoteClipSet = "remote.clip.set"
+	CmdRemoteClipGet = "remote.clip.get"
 	// CmdMsgSend sends a short message to everyone connected to this Agent
 	// (Β6, 0.3b): the operator and the secretariat talk without a phone.
 	// The Agent passes it on as an event "msg" and keeps no copy.
@@ -120,6 +127,8 @@ const (
 	ErrRemoteOff    = "REMOTE_OFF" // full control is not allowed in the Agent's settings
 	ErrDenied       = "DENIED"     // the presenter said no, or did not answer in time
 	ErrNoGrant      = "NO_GRANT"   // ask for full control first, or the grant is view only
+	ErrClipOff      = "CLIP_OFF"   // the presenter does not share the clipboard
+	ErrTooBig       = "TOO_BIG"    // the text is over the clipboard limit
 )
 
 // Msg is the single envelope for everything on the channel.
@@ -185,7 +194,8 @@ func Allowed(r Role, cmd string) bool {
 	case CmdFileCheck, CmdMsgSend, CmdProgGet, CmdProgSet:
 		return r.Valid()
 	case CmdControlTake, CmdControlFree, CmdSlidePreview, CmdScreenShot, CmdFileFix,
-		CmdRemoteAsk, CmdRemoteFrame, CmdRemoteInput, CmdRemoteEnd:
+		CmdRemoteAsk, CmdRemoteFrame, CmdRemoteInput, CmdRemoteEnd,
+		CmdRemoteClipSet, CmdRemoteClipGet:
 		return r == RoleOperator || r == RoleSupervisor
 	}
 	if IsPres(cmd) {
@@ -261,6 +271,9 @@ type State struct {
 	// Remote is the session running now, if any. Every role sees it.
 	RemoteOK bool    `json:"remoteOk,omitempty"`
 	Remote   *Remote `json:"remote,omitempty"`
+	// ClipOK says the presenter also shares the clipboard (text) during
+	// full control (idea 22). Off by default.
+	ClipOK bool `json:"clipOk,omitempty"`
 	// The programme (11, 0.3b): the speaker now and how ready the files
 	// are (Β5). Both are absent when there is no programme.
 	Speaker *Speaker `json:"speaker,omitempty"`
@@ -606,6 +619,18 @@ const (
 	InputMaxText   = 256 // characters in one text event
 	InputPerSecond = 120 // remote.input messages a second
 	RemoteAskWait  = 30  // seconds the presenter has to answer
+)
+
+// ClipArgs is the text of remote.clip.set and the answer of remote.clip.get.
+type ClipArgs struct {
+	Text string `json:"text"`
+}
+
+// Clipboard limits: the size of the text in bytes (UTF-8), and the least
+// time between two clipboard commands of one Controller.
+const (
+	ClipMaxBytes = 64 << 10
+	ClipGapMs    = 500
 )
 
 // PreviewWidth is the width in pixels of a preview picture.

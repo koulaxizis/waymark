@@ -84,6 +84,22 @@ type agentUI struct {
 	asked  int
 	remote *proto.Remote
 	shown  int
+	// The shared clipboard (idea 22) and every log line.
+	clip string
+	logs []string
+}
+
+func (u *agentUI) ReadClipboard() (string, error) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	return u.clip, nil
+}
+
+func (u *agentUI) WriteClipboard(s string) error {
+	u.mu.Lock()
+	u.clip = s
+	u.mu.Unlock()
+	return nil
 }
 
 func (u *agentUI) AskRemote(name string, role proto.Role) string {
@@ -116,6 +132,9 @@ func (u *agentUI) Event(e proto.Event) {
 	u.mu.Unlock()
 }
 func (u *agentUI) Log(f string, a ...any) {
+	u.mu.Lock()
+	u.logs = append(u.logs, fmt.Sprintf(f, a...))
+	u.mu.Unlock()
 	if os.Getenv("WM_LOG") != "" {
 		fmt.Printf("agent: "+f+"\n", a...)
 	}

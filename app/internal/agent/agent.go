@@ -83,6 +83,7 @@ type Agent struct {
 	// Full control (0.3): the presenter's switch, the live capture, the
 	// input API, and the one session running.
 	remoteOn bool
+	clipOn   bool // the clipboard is shared during full control (idea 22)
 	grab     func(display int) (image.Image, int, error)
 	newInj   func() (remote.Injector, error)
 	session  *remote.Session
@@ -138,6 +139,7 @@ type peer struct {
 	lastSeq uint64
 	msgAt   []time.Time // when this Controller sent its last messages (Β6)
 	progAt  time.Time   // when it last wrote the programme (11)
+	clipAt  time.Time   // when it last used the shared clipboard (idea 22)
 	stop    chan struct{}
 }
 
@@ -739,6 +741,8 @@ func (a *Agent) handle(p *peer, c Link, m proto.Msg) *proto.Msg {
 	case proto.CmdRemoteEnd:
 		a.endRemoteOf(p.info.ID, proto.RemoteEndReleased)
 		return ok(m, nil)
+	case proto.CmdRemoteClipSet, proto.CmdRemoteClipGet:
+		return a.clip(p, m)
 	case proto.CmdScreenShot:
 		return a.shot(p, c, m)
 	case proto.CmdFileCheck, proto.CmdFileFix:
@@ -1046,6 +1050,7 @@ func (a *Agent) State() proto.State {
 		s.Holder = &hi
 	}
 	s.RemoteOK = a.remoteOn
+	s.ClipOK = a.remoteOn && a.clipOn
 	s.Ready, s.Speaker = ready, a.speakerNow()
 	if r := a.session; r != nil {
 		if rp := a.peers[r.PeerID]; rp != nil {

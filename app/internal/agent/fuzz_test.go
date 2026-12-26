@@ -68,6 +68,7 @@ func FuzzHandle(f *testing.F) {
 	a.SetInjector(func() (remote.Injector, error) { return nullInj{}, nil })
 	a.SetGrab(func(int) (image.Image, int, error) { return image.NewRGBA(image.Rect(0, 0, 64, 64)), 1, nil })
 	a.AllowRemote(true)
+	a.AllowClip(true)
 	link := &nullLink{}
 	roles := []proto.Role{proto.RoleSecretariat, proto.RoleOperator, proto.RoleSupervisor}
 	for _, c := range []string{proto.CmdRemoteAsk, proto.CmdRemoteFrame, proto.CmdRemoteInput, proto.CmdRemoteEnd,
@@ -78,6 +79,8 @@ func FuzzHandle(f *testing.F) {
 	f.Add(proto.CmdRemoteFrame, []byte(`{"width":-1,"base":7,"display":99}`), uint8(1), uint64(0))
 	f.Add(proto.CmdFileOffer, []byte(`{"path":"../../x","size":-1}`), uint8(0), uint64(0))
 	f.Add(proto.CmdMsgSend, []byte(`{"text":"Ο ομιλητής ήρθε"}`), uint8(0), uint64(0))
+	f.Add(proto.CmdRemoteClipSet, []byte(`{"text":"Γειά\r\nσου"}`), uint8(1), uint64(0))
+	f.Add(proto.CmdRemoteClipGet, []byte(`{}`), uint8(2), uint64(0))
 	f.Add(proto.CmdProgSet, []byte(`{"items":[{"time":"09:00","speaker":"A","file":"a.pdf","minutes":5}]}`), uint8(0), uint64(0))
 	f.Add(proto.CmdPresSpeaker, []byte(`{"index":0}`), uint8(1), uint64(9))
 	f.Add(proto.CmdPresPointer, []byte(`{"x":0.5,"y":2,"on":true}`), uint8(2), uint64(10))

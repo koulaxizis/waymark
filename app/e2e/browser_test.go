@@ -96,9 +96,23 @@ func (f *fakeDriver) Preview(n int) (proto.Preview, error) {
 }
 
 type ui struct {
-	t   *testing.T
-	mu  sync.Mutex
-	sas string
+	t    *testing.T
+	mu   sync.Mutex
+	sas  string
+	clip string // the laptop's clipboard (idea 22)
+}
+
+func (u *ui) ReadClipboard() (string, error) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	return u.clip, nil
+}
+
+func (u *ui) WriteClipboard(s string) error {
+	u.mu.Lock()
+	u.clip = s
+	u.mu.Unlock()
+	return nil
 }
 
 func (u *ui) Prompt(sas, name string, role proto.Role) (proto.Role, bool) {
@@ -217,6 +231,8 @@ func TestBrowserController(t *testing.T) {
 	ag.SetGrab(desk)
 	ag.SetInjector(func() (remote.Injector, error) { return in, nil })
 	ag.AllowRemote(true)
+	ag.AllowClip(true)
+	u.clip = "Από το laptop του ομιλητή"
 
 	inv, err := rtc.NewInvite(ag.Name)
 	if err != nil {
@@ -282,6 +298,7 @@ func TestBrowserController(t *testing.T) {
 		Notes, RelayNotes, Timer, Screen, Check   string
 		Bluetooth, Live, LiveEnd, Msg             string
 		Ready, Speaker, TimerMin, Offline         string
+		ClipGot                                   string
 	}
 	lines := strings.Split(strings.TrimSpace(stdout.String()), "\n")
 	if err := json.Unmarshal([]byte(lines[len(lines)-1]), &res); err != nil {
@@ -316,6 +333,16 @@ func TestBrowserController(t *testing.T) {
 	}
 	if !strings.Contains(res.Live, "×") {
 		t.Errorf("live view: %q", res.Live)
+	}
+	// The shared clipboard went both ways.
+	u.mu.Lock()
+	clip := u.clip
+	u.mu.Unlock()
+	if clip != "Πρόχειρο του χειριστή\nδεύτερη γραμμή" {
+		t.Errorf("clipboard on the laptop: %q", clip)
+	}
+	if res.ClipGot != "Από το laptop του ομιλητή" {
+		t.Errorf("clipboard copied from the laptop: %q", res.ClipGot)
 	}
 	if res.LiveEnd == "" {
 		t.Errorf("full control did not end on the page")

@@ -36,6 +36,9 @@ let shiftSent = false;
 let cx = 0.5, cy = 0.5;       // where we think the pointer is (0..1)
 let paused = false;
 let startedAt = 0;
+let clipOk = false;           // the presenter shares the clipboard too (idea 22)
+let clipBusy = false;
+const CLIP_MAX = 64 << 10;    // bytes of UTF-8, as proto.ClipMaxBytes
 
 export function initLive({ call, errText, mayAsk, holder, take }) {
   callFn = call;
@@ -65,6 +68,9 @@ export function initLive({ call, errText, mayAsk, holder, take }) {
     e.stopPropagation();
     if (e.key === "Enter") { e.preventDefault(); sendTextBox(); }
   });
+  $("liveClipSend").onclick = clipSend;
+  $("liveClipGet").onclick = clipGet;
+  $("liveClipBox").addEventListener("keydown", (e) => e.stopPropagation());
   pointerInput(cv);
   keyInput(cv);
   document.addEventListener("visibilitychange", () => { if (document.hidden) releaseAll(); else if (grant) frames(); });
@@ -80,6 +86,8 @@ export function liveState(id, s) {
   $("btnLive").hidden = !show || !!grant || asking;
   $("btnLive").disabled = !s?.remoteOk;
   $("btnLive").title = s?.remoteOk ? "" : T("liveOff");
+  clipOk = !!s?.clipOk;
+  clipShow();
   // A state sent just before the grant may still say no one has control.
   if (grant && (!s || !s.remote) && performance.now() - startedAt > 3000) { stop("remote_ended_lost"); return; }
   if (!grant && !asking) {
@@ -143,6 +151,7 @@ function start(g) {
   showScreen(false);
   const full = g.mode === "full";
   $("liveInput").hidden = !full;
+  clipShow();
   let text = full ? T("liveFull") : T("liveView");
   if (g.limit === "PERMISSION_NEEDED") text += " · " + T("liveLimitMac");
   else if (g.limit) text += " · " + T("liveLimitInput");
@@ -166,6 +175,8 @@ function stop(why) {
   $("liveWrap").hidden = true;
   $("liveTools").hidden = true;
   $("btnLiveEnd").hidden = true;
+  $("liveClipBox").value = "";
+  $("liveClipBox").hidden = true;
   $("btnLive").hidden = !canAsk();
   $("scrLiveHide").hidden = false;
   if (!$("paneScreen").hidden) showScreen(true);
@@ -270,7 +281,7 @@ async function flush() {
   inFlight = true;
   const r = await callFn("remote.input", { display, events }, 5000);
   inFlight = false;
-  if (r.code === "NO_GRANT") { if (grant) { grant.mode = "view"; $("liveInput").hidden = true; status("ok", T("liveView")); } queue = []; return; }
+  if (r.code === "NO_GRANT") { if (grant) { grant.mode = "view"; $("liveInput").hidden = true; clipShow(); status("ok", T("liveView")); } queue = []; return; }
   if (r.code === "PERMISSION_NEEDED") status("err", T("liveBlocked"));
   else if (r.code && r.code !== "BUSY") status("err", errFn(r));
   if (r.data && r.data.paused !== undefined && !!r.data.paused !== paused) {
@@ -456,4 +467,82 @@ function sendTextBox() {
   const chars = [...v];
   for (let i = 0; i < chars.length; i += MAX_TEXT) push({ k: "text", text: chars.slice(i, i + MAX_TEXT).join("") });
   inp.value = "";
+}
+
+// ---------- shared clipboard (Proposal 19, idea 22) ----------
+//
+// Text only, and only on a press: nothing is synced by itself. "Send my
+// clipboard" puts this device's clipboard text on the presenter's laptop;
+// "Copy theirs" brings the laptop's clipboard text here. Where the page may
+// not touch the clipboard (some browsers, the phone app), the box below
+// takes the text instead: paste into it and send, or copy from it.
+
+function clipShow() {
+  const on = !!grant && grant.mode === "full" && clipOk;
+  $("liveClip").hidden = !on;
+  if (!on) $("liveClipBox").hidden = true;
+}
+
+async function readLocal() {
+  if (window.runtime?.ClipboardGetText) return await window.runtime.ClipboardGetText();
+  if (navigator.clipboard?.readText) return await navigator.clipboard.readText();
+  throw new Error("no clipboard");
+}
+
+async function writeLocal(text) {
+  if (window.runtime?.ClipboardSetText) { if (await window.runtime.ClipboardSetText(text)) return; throw new Error("refused"); }
+  if (navigator.clipboard?.writeText) return await navigator.clipboard.writeText(text);
+  throw new Error("no clipboard");
+}
+
+const clipClean = (s) => String(s ?? "").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "");
+
+async function clipSend() {
+  if (clipBusy || !full() || !callFn) return;
+  const box = $("liveClipBox");
+  let text = "";
+  if (!box.hidden && box.value) text = box.value;
+  else {
+    try { text = await readLocal(); } catch { text = ""; }
+    if (!text) {
+      box.hidden = false;
+      box.value = "";
+      box.focus();
+      status("wait", T("clipPaste"));
+      return;
+    }
+  }
+  text = clipClean(text);
+  if (!text) { status("err", T("clipEmpty")); return; }
+  if (new TextEncoder().encode(text).length > CLIP_MAX) { status("err", T("e_TOO_BIG")); return; }
+  clipBusy = true;
+  const r = await callFn("remote.clip.set", { text }, 10000);
+  clipBusy = false;
+  if (r.code) { status("err", errFn(r)); return; }
+  box.value = "";
+  box.hidden = true;
+  status("ok", T("clipSent", [...text].length));
+  $("liveCanvas").focus({ preventScroll: true });
+}
+
+async function clipGet() {
+  if (clipBusy || !full() || !callFn) return;
+  clipBusy = true;
+  const r = await callFn("remote.clip.get", null, 10000);
+  clipBusy = false;
+  if (r.code) { status("err", errFn(r)); return; }
+  const text = r.data?.text || "";
+  if (!text) { status("wait", T("clipNone")); return; }
+  try {
+    await writeLocal(text);
+    $("liveClipBox").hidden = true;
+    status("ok", T("clipGot", [...text].length));
+  } catch {
+    const box = $("liveClipBox");
+    box.hidden = false;
+    box.value = text;
+    box.focus();
+    box.select();
+    status("wait", T("clipCopyHere"));
+  }
 }

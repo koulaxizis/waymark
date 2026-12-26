@@ -75,6 +75,7 @@ func (a *App) startAgent() error {
 	a.mu.Lock()
 	ag.AllowScreen(!a.cfg.ScreenOff)
 	ag.AllowRemote(a.cfg.RemoteOn)
+	ag.AllowClip(a.cfg.ClipOn)
 	a.mu.Unlock()
 	a.mu.Lock()
 	a.agent, a.viewer = ag, v
@@ -127,6 +128,12 @@ func (u *agentUI) Event(e proto.Event) {
 }
 
 func (u *agentUI) Log(format string, args ...any) { u.app.logf(format, args...) }
+
+// ReadClipboard and WriteClipboard are the shared clipboard of full control
+// (idea 22): text only, through the window's own clipboard.
+func (u *agentUI) ReadClipboard() (string, error) { return wr.ClipboardGetText(u.app.ctx) }
+
+func (u *agentUI) WriteClipboard(text string) error { return wr.ClipboardSetText(u.app.ctx, text) }
 
 func (a *App) getAgent() (*agent.Agent, error) {
 	a.mu.Lock()

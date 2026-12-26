@@ -221,6 +221,9 @@ function initAgent() {
   // Full control (0.3): off until the presenter turns it on.
   go().AgentRemoteAllowed().then((on) => ($("allowRemote").checked = on));
   $("allowRemote").onchange = () => go().AgentAllowRemote($("allowRemote").checked);
+  // Shared clipboard (idea 22): off until the presenter turns it on too.
+  go().AgentClipAllowed().then((on) => ($("allowClip").checked = on));
+  $("allowClip").onchange = () => go().AgentAllowClip($("allowClip").checked);
   $("btnRemoteStop").onclick = () => go().AgentEndRemote();
   on("agent:remote-ask", (p) => {
     $("remoteAskWho").textContent = T("remoteAskWho", p.name, T("role_" + p.role));

@@ -45,6 +45,9 @@ type Config struct {
 	// RemoteOn: Controllers may ask for full control (0.3). Off until the
 	// presenter turns it on; each request is still answered on the notice.
 	RemoteOn bool `json:"remoteOn"`
+	// ClipOn: during full control the Controller may also send text to this
+	// laptop's clipboard and copy it back (idea 22). Off until turned on.
+	ClipOn bool `json:"clipOn"`
 }
 
 // App is bound to the frontend: every exported method is callable from JS.
