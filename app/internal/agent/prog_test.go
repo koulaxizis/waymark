@@ -187,3 +187,33 @@ func TestFindFile(t *testing.T) {
 		}
 	}
 }
+
+// TestProgClear: an empty programme and ClearProgramme leave no file with
+// speaker names in the folder (Proposal 14).
+func TestProgClear(t *testing.T) {
+	a, op, _ := newTestAgent(t, quietUI{}, nil)
+	item := proto.ProgItem{Time: "10:00", Speaker: "Μαρία Π.", Title: "Άνοιγμα", Minutes: 10}
+	rowsOf(t, progCall(t, a, op, "prog.set", proto.ProgArgs{Items: []proto.ProgItem{item}}))
+	if _, err := os.Stat(a.progPath()); err != nil {
+		t.Fatalf("programme not kept: %v", err)
+	}
+	if !a.HasProgramme() {
+		t.Fatal("HasProgramme is false with one talk")
+	}
+	if got := rowsOf(t, progCall(t, a, op, "prog.set", proto.ProgArgs{Items: nil})); len(got.Items) != 0 {
+		t.Fatalf("items after clear: %d", len(got.Items))
+	}
+	if _, err := os.Stat(a.progPath()); !os.IsNotExist(err) {
+		t.Fatalf("empty programme left a file: %v", err)
+	}
+	rowsOf(t, progCall(t, a, op, "prog.set", proto.ProgArgs{Items: []proto.ProgItem{item}}))
+	if err := a.ClearProgramme(); err != nil {
+		t.Fatal(err)
+	}
+	if a.HasProgramme() {
+		t.Fatal("HasProgramme after ClearProgramme")
+	}
+	if _, err := os.Stat(a.progPath()); !os.IsNotExist(err) {
+		t.Fatalf("ClearProgramme left a file: %v", err)
+	}
+}

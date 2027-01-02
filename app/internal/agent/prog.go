@@ -101,11 +101,41 @@ func (a *Agent) saveProg() error {
 		return err
 	}
 	p := a.progPath()
+	if len(v.Items) == 0 {
+		// An empty programme leaves nothing behind: speaker names are
+		// personal data (Proposal 14).
+		if err := os.Remove(p); err != nil && !os.IsNotExist(err) {
+			return err
+		}
+		return nil
+	}
 	tmp := p + ".tmp"
 	if err := os.WriteFile(tmp, b, 0o600); err != nil {
 		return err
 	}
 	return os.Rename(tmp, p)
+}
+
+// HasProgramme says whether a programme is kept, for the question when the
+// app closes.
+func (a *Agent) HasProgramme() bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return len(a.prog.items) > 0
+}
+
+// ClearProgramme forgets the programme and deletes its file from the
+// folder (Proposal 14). Controllers see an empty programme.
+func (a *Agent) ClearProgramme() error {
+	a.mu.Lock()
+	a.prog.items, a.prog.current, a.prog.rev = nil, -1, time.Now().UnixMilli()
+	a.mu.Unlock()
+	if err := a.saveProg(); err != nil {
+		return err
+	}
+	a.ui.Log("the programme was deleted on this computer")
+	a.progChanged(nil)
+	return nil
 }
 
 // cleanProg trims and checks a programme sent by a Controller.
