@@ -105,6 +105,12 @@ try {
   await page.waitForFunction(() => document.querySelector("#progRows tr.now") && document.getElementById("tMin").value === "15", null, { timeout: 10000 });
   const speaker = (await page.textContent("#progNow")).trim();
   const timerMin = await page.inputValue("#tMin");
+  // Clear programme (Proposal 14): the first press asks, the second deletes.
+  // One programme write a second per Controller (ProgEvery), so wait.
+  await page.click("#progClear");
+  await page.waitForTimeout(1200);
+  await page.click("#progClear");
+  await page.waitForFunction(() => !document.querySelector("#progRows [data-ready]") && document.getElementById("progClear").hidden, null, { timeout: 10000 });
   await page.click("#tabPres");
   await shot("5-pres");
   // The Agent's screen, as snapshots (0.2).

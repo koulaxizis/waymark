@@ -279,23 +279,43 @@ func (a *App) beforeClose() (prevent bool) {
 	ag, cfgFolder := a.agent, a.cfg.Folder
 	lang := a.cfg.Lang
 	a.mu.Unlock()
-	if ag == nil || cfgFolder != "" {
+	if ag == nil {
+		return false
+	}
+	hasProg := ag.HasProgramme()
+	if cfgFolder != "" {
+		// The presenter's own folder: its files stay, but the programme
+		// holds speaker names, so offer to delete it (Proposal 14).
+		if hasProg && a.askYes(lang,
+			"Να σβηστεί το πρόγραμμα της εκδήλωσης (ονόματα και ώρες ομιλητών) από τον φάκελο του Agent;",
+			"Delete the event programme (speaker names and times) from the Agent folder?") {
+			ag.ClearProgramme()
+		}
 		return false
 	}
 	entries, _ := ag.Store().List()
-	if len(entries) == 0 {
+	if len(entries) == 0 && !hasProg {
 		return false
 	}
-	title, msg := "Waymark", "Να σβηστούν τα αρχεία που πήρε το Agent από αυτόν τον υπολογιστή;"
-	if lang == "en" {
-		msg = "Delete the files the Agent received from this computer?"
+	el, en := "Να σβηστούν τα αρχεία που πήρε το Agent από αυτόν τον υπολογιστή;", "Delete the files the Agent received from this computer?"
+	if hasProg {
+		el, en = "Να σβηστούν τα αρχεία που πήρε το Agent και το πρόγραμμα της εκδήλωσης από αυτόν τον υπολογιστή;", "Delete the files the Agent received and the event programme from this computer?"
 	}
-	ans, err := wr.MessageDialog(a.ctx, wr.MessageDialogOptions{Type: wr.QuestionDialog, Title: title, Message: msg})
-	if err == nil && (ans == "Yes" || ans == "Ναι") {
+	if a.askYes(lang, el, en) {
 		ag.Pres().Close()
-		ag.Store().Clear()
+		ag.Store().Clear() // the programme lives in the same folder
 	}
 	return false
+}
+
+// askYes asks a yes/no question in the app's language.
+func (a *App) askYes(lang, el, en string) bool {
+	msg := el
+	if lang == "en" {
+		msg = en
+	}
+	ans, err := wr.MessageDialog(a.ctx, wr.MessageDialogOptions{Type: wr.QuestionDialog, Title: "Waymark", Message: msg})
+	return err == nil && (ans == "Yes" || ans == "Ναι")
 }
 
 func (a *App) shutdown() {

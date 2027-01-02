@@ -545,6 +545,7 @@ export function initProg(call, errText) {
   $("progCancel").onclick = () => editProg(false);
   $("progSave").onclick = saveProg;
   $("progCsv").onclick = () => $("progCsvFile").click();
+  $("progClear").onclick = clearProgAsk;
   $("progCsvFile").onchange = async () => {
     const f = $("progCsvFile").files[0];
     $("progCsvFile").value = "";
@@ -634,6 +635,28 @@ function editProg(on) {
   }
 }
 
+// clearProgAsk deletes the programme on the Agent after a second press
+// within 4 seconds (Proposal 14: speaker names should not stay behind).
+let clearArmed = 0;
+async function clearProgAsk() {
+  const b = $("progClear");
+  if (Date.now() > clearArmed) {
+    clearArmed = Date.now() + 4000;
+    b.textContent = T("progClearSure");
+    setTimeout(() => { if (Date.now() >= clearArmed) { clearArmed = 0; b.textContent = T("progClear"); } }, 4100);
+    return;
+  }
+  clearArmed = 0;
+  b.textContent = T("progClear");
+  b.disabled = true;
+  const r = await progCall("prog.set", { items: [] });
+  b.disabled = false;
+  if (r && r.code) { progMsg(progErr(r)); return; }
+  progMsg("");
+  if (r && r.data) prog = r.data;
+  drawProg();
+}
+
 async function saveProg() {
   const rows = parseCSV($("progText").value);
   if (rows.error) { progMsg(T("progBadLine", rows.error)); return; }
@@ -659,6 +682,7 @@ function drawProg() {
   $("progNext").disabled = !progHolder || !next;
   $("progNext").textContent = next ? T("progNextName", next.speaker || next.title) : T("progNextNone");
   $("progEdit").disabled = progEditing;
+  $("progClear").hidden = !items.length;
   $("progSum").textContent = readyText(count(items));
   $("progRows").innerHTML = items.length ? items.map((it, i) => {
     const rd = READY[it.ready] || READY.nofile;

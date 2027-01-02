@@ -2,6 +2,11 @@
 
 All notable changes to Waymark Remote. Versions follow `MAJOR.MINOR.PATCH`.
 
+## 0.3.0-beta.5 (unreleased)
+
+- Programme: "Clear programme" in the Programme tab deletes the event programme on the Agent after a second press (Proposal 14, approved by Chris on 2027-01-02). An empty programme now leaves no `.waymark/programme.json` behind, since speaker names are personal data.
+- When the app closes, it also offers to delete the programme: together with the received files in the app's own folder, or on its own in a folder the presenter picked (their other files stay).
+
 ## 0.3.0-beta.4
 
 This beta adds a shared clipboard to full control and updates the desktop and Android build tools.
